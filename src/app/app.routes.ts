@@ -2,7 +2,9 @@ import { AsoComponent } from './features/aso/aso';
 import { SharedAlbumsComponent } from './features/shared-albums/shared-albums';
 import { MealAgainComponent } from './features/mealagain/mealagain';
 import { MealAgainDetailComponent } from './features/mealagain-detail/mealagain-detail';
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { APP_STORE_APPROVAL_PARAM, appStoreApprovalId } from './core/app-store/app-store-event-approval.models';
 import { DashboardComponent } from './features/dashboard/dashboard';
 import { LoginComponent } from './features/login/login';
 import { adminAuthGuard } from './core/authentication/admin-auth.guard';
@@ -134,6 +136,16 @@ export const routes: Routes = [
   {
     path: 'openai/recipe-discovery',
     component: RecipeDiscoveryComponent,
+    canActivate: [adminAuthGuard],
+  },
+  // The static host serves the root index directly, including after a reload.
+  {
+    path: '',
+    pathMatch: 'full',
+    component: AppStoreConnectionsComponent,
+    canMatch: [() => !!appStoreApprovalId(
+      inject(Router).currentNavigation()?.extractedUrl.queryParamMap.get(APP_STORE_APPROVAL_PARAM),
+    )],
     canActivate: [adminAuthGuard],
   },
   { path: '', pathMatch: 'full', redirectTo: 'login' },

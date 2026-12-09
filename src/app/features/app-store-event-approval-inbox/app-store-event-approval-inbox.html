@@ -1,0 +1,116 @@
+<section
+  class="panel"
+  aria-labelledby="event-requests-title"
+  [attr.aria-busy]="loading() || reviewing() || deciding()"
+>
+  <h2 id="event-requests-title">In-App Event requests</h2>
+  <button
+    type="button"
+    class="secondary"
+    (click)="reload()"
+    [disabled]="loading() || reviewing() || deciding()"
+  >
+    Reload requests
+  </button>
+  @if (listError()) {
+    <p class="error" role="alert">{{ listError() }}</p>
+  }
+  @if (requests().length) {
+    <ul class="requests">
+      @for (request of requests(); track request.id) {
+        <li>
+          <button
+            type="button"
+            class="secondary"
+            (click)="open(request.id)"
+            [disabled]="reviewing() || deciding()"
+            [attr.aria-pressed]="selected()?.request?.id === request.id"
+          >
+            {{ operation(request.tool) }} · {{ request.appId }} · {{ status(request.status) }} ·
+            {{ request.createdAt | date: 'short' }}
+          </button>
+        </li>
+      }
+    </ul>
+  } @else if (!loading() && !listError()) {
+    <p>Event requests from ChatGPT appear here.</p>
+  }
+  @if (reviewing()) {
+    <p role="status">Loading the request…</p>
+  }
+  @if (detailError()) {
+    <p class="error" role="alert">{{ detailError() }}</p>
+  }
+  @if (decisionError()) {
+    <p class="error" role="alert">{{ decisionError() }}</p>
+  }
+  @if (selected(); as detail) {
+    <section class="batch" aria-label="Selected event request">
+      <h3>{{ operation(detail.request.tool) }} · {{ detail.request.appId }}</h3>
+      <p role="status">{{ status(detail.request.status) }}</p>
+      <dl>
+        <dt>Request ID</dt>
+        <dd>
+          <code>{{ detail.request.id }}</code>
+        </dd>
+        <dt>Connection</dt>
+        <dd>
+          <code>{{ detail.request.subject }}</code> · {{ detail.request.clientId }}
+        </dd>
+        <dt>Request deadline</dt>
+        <dd>{{ detail.request.requestExpiresAt | date: 'medium' }}</dd>
+        @if (detail.request.approvalExpiresAt) {
+          <dt>Execution deadline</dt>
+          <dd>{{ detail.request.approvalExpiresAt | date: 'medium' }}</dd>
+        }
+        @if (detail.request.decidedAt) {
+          <dt>Reviewed by</dt>
+          <dd>{{ detail.request.decidedBy }} · {{ detail.request.decidedAt | date: 'medium' }}</dd>
+        }
+      </dl>
+      <h4>Exact MCP arguments</h4>
+      <pre class="notes">{{ detail.arguments | json }}</pre>
+      @if (detail.previewError) {
+        <p class="error" role="alert">{{ detail.previewError }}</p>
+      }
+      @if (detail.plan; as plan) {
+        <h4>Apple preview</h4>
+        <pre class="notes">{{ plan.snapshot | json }}</pre>
+        <details>
+          <summary>Apple requests</summary>
+          <pre class="notes">{{ plan.commands | json }}</pre>
+        </details>
+      }
+      @if (detail.request.status === 'STALE') {
+        <p>Apple state changed. Retry the same tool in ChatGPT to prepare a new request.</p>
+      }
+      @if (detail.request.status === 'APPROVED') {
+        <p>
+          Retry <code>{{ detail.request.tool }}</code> in ChatGPT with these arguments and the same
+          connection before the execution deadline.
+        </p>
+      }
+      @if (detail.request.status === 'CONSUMED') {
+        <p>
+          AppCore used this approval. Check the ChatGPT tool result or App Store Connect for the
+          Apple outcome.
+        </p>
+      }
+      @if (detail.request.status === 'PENDING_APPROVAL') {
+        <div class="actions">
+          <button type="button" (click)="decide('approve')" [disabled]="deciding() || !detail.plan">
+            Approve
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            (click)="decide('reject')"
+            [disabled]="deciding()"
+          >
+            Reject
+          </button>
+        </div>
+      }
+    </section>
+  }
+</section>

@@ -3,12 +3,13 @@
   <header class="page-heading">
     <div>
       <h1>App Store Connect</h1>
-      <p>Manage ChatGPT connections and approve release-note updates.</p>
+      <p>Manage ChatGPT connections and review App Store requests.</p>
     </div>
     <button type="button" (click)="load()" [disabled]="isLoading() || !!generatingSubject()">
       {{ isLoading() ? 'Loading…' : 'Reload connections' }}
     </button>
   </header>
+  <app-store-event-approval-inbox />
   <section class="panel setup" aria-label="Connection setup">
     <h2>Reconnect in three steps</h2>
     <ol>

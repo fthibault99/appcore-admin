@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
 import { AdminAuthenticationService } from '../../core/authentication/admin-authentication.service';
 import { LoginComponent } from './login';
@@ -11,6 +11,7 @@ describe('LoginComponent', () => {
   let loginResult: Subject<void>;
   let authenticationService: { login: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
+  let route: { snapshot: { queryParamMap: ReturnType<typeof convertToParamMap> } };
 
   beforeEach(async () => {
     loginResult = new Subject<void>();
@@ -18,12 +19,14 @@ describe('LoginComponent', () => {
       login: vi.fn((): Observable<void> => loginResult.asObservable()),
     };
     router = { navigate: vi.fn().mockResolvedValue(true) };
+    route = { snapshot: { queryParamMap: convertToParamMap({}) } };
 
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
       providers: [
         { provide: AdminAuthenticationService, useValue: authenticationService },
         { provide: Router, useValue: router },
+        { provide: ActivatedRoute, useValue: route },
       ],
     }).compileComponents();
 
@@ -86,6 +89,18 @@ describe('LoginComponent', () => {
     expect(authenticationService.login).toHaveBeenCalledWith('admin@example.com', 'secret');
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
     expect(component.isLoading()).toBe(false);
+  });
+
+  it('returns to the directly addressable approval after signing in', () => {
+    const id = '00000000-0000-4000-8000-000000000011';
+    route.snapshot.queryParamMap = convertToParamMap({ appStoreApproval: id });
+    enterValidCredentials();
+    component.submit();
+    loginResult.next();
+    loginResult.complete();
+    expect(router.navigate).toHaveBeenCalledWith(['/'], {
+      queryParams: { appStoreApproval: id }, replaceUrl: true,
+    });
   });
 
   it('shows the invalid credentials message for HTTP 401', () => {

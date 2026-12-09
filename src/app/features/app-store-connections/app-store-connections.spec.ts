@@ -19,6 +19,7 @@ describe('AppStoreConnectionsComponent', () => {
   let fixture: ComponentFixture<AppStoreConnectionsComponent>;
   let service: {
     getReleaseNotesBatches: ReturnType<typeof vi.fn>;
+    listEventApprovalRequests: ReturnType<typeof vi.fn>;
     getConnectApps: ReturnType<typeof vi.fn>;
     getConnections: ReturnType<typeof vi.fn>;
     generateReconnectCode: ReturnType<typeof vi.fn>;
@@ -27,6 +28,7 @@ describe('AppStoreConnectionsComponent', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, get: () => undefined });
     service = {
       getReleaseNotesBatches: vi.fn(() => of([])),
+      listEventApprovalRequests: vi.fn(() => of([])),
       getConnectApps: vi.fn(() => of([])),
       getConnections: vi.fn(() => of([row])),
       generateReconnectCode: vi.fn(() =>

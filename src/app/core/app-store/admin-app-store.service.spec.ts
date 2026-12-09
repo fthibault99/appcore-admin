@@ -82,6 +82,31 @@ describe('AdminAppStoreService', () => {
     approval.flush({});
   });
 
+  it('loads event requests with the admin session and protects both decisions with CSRF', () => {
+    const root = `${environment.apiBaseUrl}/api/admin`;
+    const base = `${root}/app-store-connect/approval-requests`;
+    service.listEventApprovalRequests().subscribe();
+    const list = http.expectOne(base);
+    expect(list.request.method).toBe('GET');
+    expect(list.request.withCredentials).toBe(true);
+    list.flush([]);
+    service.getEventApprovalRequest('event-request').subscribe();
+    const detail = http.expectOne(`${base}/event-request`);
+    expect(detail.request.withCredentials).toBe(true);
+    detail.flush({});
+
+    for (const decision of ['approve', 'reject'] as const) {
+      service.decideEventApprovalRequest('event-request', decision, 'shown-hash').subscribe();
+      http.expectOne(`${root}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'token' } });
+      const request = http.expectOne(`${base}/event-request/${decision}`);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.withCredentials).toBe(true);
+      expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('token');
+      expect(request.request.body).toEqual(decision === 'approve' ? { expectedPlanHash: 'shown-hash' } : null);
+      request.flush({});
+    }
+  });
+
   it('sends event submission attestation only through the administrator approval request', () => {
     const draft = {
       tool: 'submit_app_event_for_review' as const,

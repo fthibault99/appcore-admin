@@ -1,3 +1,4 @@
+import { AppStoreEventApprovalDetail, AppStoreEventApprovalSummary } from './app-store-event-approval.models';
 import { ReleaseNotesBatch, ReleaseNotesBatchSummary, ReleaseNotesProposal } from './app-store-approval.models';
 import { AppStoreCatalogApp, AppStoreCatalogVersion, AppStoreVersionLocalization } from './app-store-approval.models';
 import { AppStoreNotesRequest, AppStoreApprovalPreview, AppStoreApprovalRequest, AppStoreWriteApproval } from './app-store-approval.models';
@@ -59,6 +60,7 @@ export class AdminAppStoreService {
   private readonly notificationsUrl = `${environment.apiBaseUrl}/api/admin/app-store/notifications`;
   private readonly applicationsUrl = `${environment.apiBaseUrl}/api/admin/app-store/applications`;
   private readonly notificationTypesUrl = `${this.notificationsUrl}/filter-options/types`;
+  private readonly eventApprovalUrl = `${environment.apiBaseUrl}/api/admin/app-store-connect/approval-requests`;
   private readonly csrfUrl = `${environment.apiBaseUrl}/api/admin/auth/csrf`;
 
   previewReleaseNotes(request: AppStoreNotesRequest): Observable<AppStoreApprovalPreview> {
@@ -135,6 +137,28 @@ export class AdminAppStoreService {
   }
   refreshReleaseNotesBatch(id: string): Observable<ReleaseNotesBatch> {
     return this.withCsrf(headers => this.http.post<ReleaseNotesBatch>(`${environment.apiBaseUrl}/api/admin/app-store-connect/release-notes/${encodeURIComponent(id)}/refresh`, null, { headers, withCredentials: true }));
+  }
+
+  listEventApprovalRequests(): Observable<AppStoreEventApprovalSummary[]> {
+    return this.http.get<AppStoreEventApprovalSummary[]>(this.eventApprovalUrl, { withCredentials: true });
+  }
+
+  getEventApprovalRequest(id: string): Observable<AppStoreEventApprovalDetail> {
+    return this.http.get<AppStoreEventApprovalDetail>(
+      `${this.eventApprovalUrl}/${encodeURIComponent(id)}`, { withCredentials: true },
+    );
+  }
+
+  decideEventApprovalRequest(
+    id: string,
+    decision: 'approve' | 'reject',
+    expectedPlanHash: string,
+  ): Observable<AppStoreEventApprovalSummary> {
+    return this.withCsrf((headers) => this.http.post<AppStoreEventApprovalSummary>(
+      `${this.eventApprovalUrl}/${encodeURIComponent(id)}/${decision}`,
+      decision === 'approve' ? { expectedPlanHash } : null,
+      { headers, withCredentials: true },
+    ));
   }
 
   getConnections(): Observable<AppStoreConnection[]> {

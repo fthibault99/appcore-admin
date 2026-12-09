@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { APP_STORE_APPROVAL_PARAM, appStoreApprovalId } from '../../core/app-store/app-store-event-approval.models';
 import { finalize } from 'rxjs';
 import { AdminAuthenticationService } from '../../core/authentication/admin-authentication.service';
 import {
@@ -19,6 +20,7 @@ import {
 export class LoginComponent {
   private readonly authenticationService = inject(AdminAuthenticationService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   readonly theme = inject(AdminThemeService);
 
   readonly isLoading = signal(false);
@@ -55,7 +57,16 @@ export class LoginComponent {
     loginRequest
       .pipe(finalize(() => this.isLoading.set(false)))
       .subscribe({
-        next: () => void this.router.navigate(['/dashboard']),
+        next: () => {
+          const approval = appStoreApprovalId(this.route.snapshot.queryParamMap.get(APP_STORE_APPROVAL_PARAM));
+          if (approval) {
+            void this.router.navigate(['/'], {
+              queryParams: { [APP_STORE_APPROVAL_PARAM]: approval }, replaceUrl: true,
+            });
+          } else {
+            void this.router.navigate(['/dashboard']);
+          }
+        },
         error: (error: unknown) => {
           this.errorMessage.set(
             error instanceof HttpErrorResponse && error.status === 401
