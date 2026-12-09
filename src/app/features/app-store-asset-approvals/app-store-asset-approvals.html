@@ -1,0 +1,173 @@
+<section class="panel" aria-labelledby="asset-approval-heading" [attr.aria-busy]="busy()">
+  <h2 id="asset-approval-heading">In-App Events</h2>
+  <fieldset [disabled]="busy()">
+    <div class="fields">
+      <label>
+        Connection
+        <select [(ngModel)]="subject" (ngModelChange)="reset()">
+          <option value="">Choose an authorized connection</option>
+          @for (connection of connections(); track connection.subject) {
+            @if (connection.allowlisted) {
+              <option [value]="connection.subject">
+                {{ connection.subject }} ({{ connection.clientId }})
+              </option>
+            }
+          }
+        </select>
+      </label>
+      <label>
+        Operation
+        <select [(ngModel)]="mode" (ngModelChange)="file = null; reset()">
+          <option value="upload">Upload an image</option>
+          <option value="attach">Attach images to localizations</option>
+          <option value="submit">Submit an event to Apple App Review</option>
+        </select>
+      </label>
+      @if (mode !== 'attach') {
+        <label>
+          Apple app ID
+          <input type="text" [(ngModel)]="appId" (ngModelChange)="reset()" maxlength="100" />
+        </label>
+      }
+      @if (mode === 'upload') {
+        <label>
+          Reference name
+          <input
+            type="text"
+            [(ngModel)]="referenceName"
+            (ngModelChange)="reset()"
+            maxlength="100"
+          />
+        </label>
+        <label>
+          Intended placement
+          <select [(ngModel)]="usage" (ngModelChange)="reset()">
+            <option value="EVENT_CARD">Event Card (landscape)</option>
+            <option value="EVENT_DETAILS">Event Details (portrait)</option>
+          </select>
+        </label>
+        <label>
+          JPEG or PNG
+          <input #picker type="file" accept="image/jpeg,image/png" (change)="selectImage(picker)" />
+        </label>
+      } @else if (mode === 'submit') {
+        <label>
+          Apple In-App Event ID
+          <input type="text" [(ngModel)]="eventId" (ngModelChange)="reset()" maxlength="100" />
+        </label>
+      } @else {
+        <label>
+          Arguments from attach_app_event_assets
+          <textarea [(ngModel)]="placementArgs" (ngModelChange)="reset()" rows="5"></textarea>
+        </label>
+      }
+    </div>
+    <button
+      type="button"
+      (click)="prepare()"
+      [disabled]="
+        !subject ||
+        (mode === 'upload'
+          ? !file || !appId.trim() || !referenceName.trim()
+          : mode === 'submit'
+            ? !appId.trim() || !eventId.trim()
+            : !placementArgs.trim())
+      "
+    >
+      {{
+        mode === 'upload'
+          ? 'Stage image and preview'
+          : mode === 'submit'
+            ? 'Preview Apple submission'
+            : 'Preview placements'
+      }}
+    </button>
+  </fieldset>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (staged(); as asset) {
+    <section class="batch" aria-label="Staged image">
+      <h3>{{ asset.metadata.referenceName }}</h3>
+      <img [src]="imageUrl()" [alt]="asset.metadata.image.fileName" />
+      <p>
+        {{ asset.metadata.image.fileName }} · {{ asset.metadata.image.width }} ×
+        {{ asset.metadata.image.height }} · {{ asset.metadata.image.size }} bytes
+      </p>
+      <p>
+        SHA-256 <code>{{ asset.metadata.image.sha256 }}</code>
+      </p>
+      <p>Staged until {{ asset.expiresAt | date: 'medium' }}.</p>
+    </section>
+  }
+  @if (review(); as item) {
+    <section class="batch" aria-label="In-App Event approval">
+      @if (mode === 'attach') {
+        <h3>Placement plan for app {{ item.preview.plan.appId }}</h3>
+        <p>{{ item.preview.plan.commands.length }} placement(s) to create.</p>
+        <pre class="notes">{{ item.preview.plan.snapshot | json }}</pre>
+      }
+      @if (mode === 'submit' && item.preview.plan.commands.length) {
+        <h3>Apple review plan for app {{ item.preview.plan.appId }}</h3>
+        <p>{{ item.preview.plan.snapshot.publication }}</p>
+        <details open>
+          <summary>Event, localizations, dates, and media</summary>
+          <pre class="notes">{{ item.preview.plan.snapshot | json }}</pre>
+        </details>
+        <details>
+          <summary>Apple requests</summary>
+          <pre class="notes">{{ item.preview.plan.commands | json }}</pre>
+        </details>
+        <h4>Manual checks</h4>
+        <ul>
+          @for (
+            check of item.preview.plan.snapshot.validation?.manualChecks ?? [];
+            track check.code
+          ) {
+            <li>{{ check.message }}</li>
+          }
+        </ul>
+        @if (!approvedUntil()) {
+          <label>
+            <input type="checkbox" [(ngModel)]="manualChecksAttested" [disabled]="busy()" />
+            I completed the manual checks and approve this event for submission to Apple.
+          </label>
+        }
+      }
+      @if (item.preview.plan.commands.length && !approvedUntil()) {
+        <button
+          type="button"
+          (click)="approve()"
+          [disabled]="busy() || (mode === 'submit' && !manualChecksAttested)"
+        >
+          {{
+            mode === 'upload'
+              ? 'Approve this image'
+              : mode === 'submit'
+                ? 'Approve Apple submission'
+                : 'Approve these placements'
+          }}
+        </button>
+      }
+      @if (!item.preview.plan.commands.length) {
+        <p>
+          {{
+            mode === 'submit'
+              ? 'The event is already in Apple review.'
+              : 'All requested placements already exist.'
+          }}
+        </p>
+      }
+      @if (approvedUntil()) {
+        <p role="status">
+          Approved until {{ approvedUntil() | date: 'medium' }}. Run this tool in ChatGPT with the
+          arguments below.
+        </p>
+        <p>
+          <code>{{ item.request.tool }}</code>
+        </p>
+        <pre class="notes">{{ item.request.arguments | json }}</pre>
+      }
+    </section>
+  }
+</section>

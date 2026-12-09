@@ -16,6 +16,43 @@ import {
   AppStoreNotificationPage,
 } from './app-store-notification.models';
 
+export interface AppStoreAssetApprovalDraft {
+  tool: 'upload_app_asset' | 'attach_app_event_assets' | 'submit_app_event_for_review';
+  subject: string;
+  clientId: string;
+  arguments: Record<string, unknown>;
+}
+
+export interface AppStoreAssetApprovalPreview {
+  planHash: string;
+  plan: {
+    appId: string;
+    snapshot: Record<string, unknown> & {
+      validation?: { manualChecks: { code: string; message: string }[] };
+      publication?: string;
+    };
+    commands: { method: string; path: string; body: unknown }[];
+  };
+}
+
+export interface StagedAppStoreAsset {
+  stagedAssetId: string;
+  appId: string;
+  expiresAt: string;
+  metadata: {
+    referenceName: string;
+    intendedUsage: 'EVENT_CARD' | 'EVENT_DETAILS';
+    image: {
+      fileName: string;
+      mimeType: string;
+      size: number;
+      width: number;
+      height: number;
+      sha256: string;
+    };
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminAppStoreService {
   private readonly http = inject(HttpClient);
@@ -34,6 +71,40 @@ export class AdminAppStoreService {
   approveReleaseNotes(request: AppStoreApprovalRequest): Observable<AppStoreWriteApproval> {
     return this.withCsrf((headers) => this.http.post<AppStoreWriteApproval>(
       `${environment.apiBaseUrl}/api/admin/app-store-connect/approvals`, request,
+      { headers, withCredentials: true },
+    ));
+  }
+
+  stageAsset(request: FormData): Observable<StagedAppStoreAsset> {
+    return this.withCsrf((headers) => this.http.post<StagedAppStoreAsset>(
+      `${environment.apiBaseUrl}/api/admin/app-store-connect/assets/staging`,
+      request, { headers, withCredentials: true },
+    ));
+  }
+
+  getStagedAssetImage(staged: StagedAppStoreAsset, subject: string, clientId: string): Observable<Blob> {
+    const params = new HttpParams().set('appId', staged.appId).set('subject', subject).set('clientId', clientId);
+    return this.http.get(
+      `${environment.apiBaseUrl}/api/admin/app-store-connect/assets/staging/${encodeURIComponent(staged.stagedAssetId)}/content`,
+      { params, responseType: 'blob', withCredentials: true },
+    );
+  }
+
+  previewAssetApproval(request: AppStoreAssetApprovalDraft): Observable<AppStoreAssetApprovalPreview> {
+    return this.withCsrf((headers) => this.http.post<AppStoreAssetApprovalPreview>(
+      `${environment.apiBaseUrl}/api/admin/app-store-connect/approvals/preview`,
+      request, { headers, withCredentials: true },
+    ));
+  }
+
+  approveAsset(
+    request: AppStoreAssetApprovalDraft,
+    expectedPlanHash: string,
+    manualChecksAttested?: boolean,
+  ): Observable<AppStoreWriteApproval> {
+    return this.withCsrf((headers) => this.http.post<AppStoreWriteApproval>(
+      `${environment.apiBaseUrl}/api/admin/app-store-connect/approvals`,
+      { ...request, expectedPlanHash, ...(manualChecksAttested === undefined ? {} : { manualChecksAttested }) },
       { headers, withCredentials: true },
     ));
   }

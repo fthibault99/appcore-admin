@@ -35,6 +35,74 @@ describe('AdminAppStoreService', () => {
     write.flush({});
   });
 
+  it('stages a binary image with CSRF and sends only its staged ID for review and approval', () => {
+    const admin = `${environment.apiBaseUrl}/api/admin`;
+    const form = new FormData();
+    const file = new File(['image'], 'event.png', { type: 'image/png' });
+    form.set('file', file);
+    const staged = {
+      stagedAssetId: 'staged-id', appId: '123', expiresAt: '2030-01-01T00:30:00Z',
+      metadata: { referenceName: 'Event', intendedUsage: 'EVENT_CARD' as const,
+        image: { fileName: 'event.png', mimeType: 'image/png', size: 5, width: 1920,
+          height: 1080, sha256: 'digest' } },
+    };
+
+    service.stageAsset(form).subscribe(result => expect(result).toEqual(staged));
+    http.expectOne(`${admin}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'staging-csrf' } });
+    const stage = http.expectOne(`${admin}/app-store-connect/assets/staging`);
+    expect(stage.request.body.get('file')).toEqual(file);
+    expect(stage.request.withCredentials).toBe(true);
+    expect(stage.request.headers.get('X-XSRF-TOKEN')).toBe('staging-csrf');
+    stage.flush(staged);
+
+    service.getStagedAssetImage(staged, 'subject', 'client').subscribe();
+    const image = http.expectOne(request => request.url.endsWith('/staged-id/content'));
+    expect(image.request.responseType).toBe('blob');
+    expect(image.request.withCredentials).toBe(true);
+    expect(image.request.params.get('appId')).toBe('123');
+    expect(image.request.params.get('subject')).toBe('subject');
+    expect(image.request.params.get('clientId')).toBe('client');
+    image.flush(new Blob(['image'], { type: 'image/png' }));
+
+    const draft = { tool: 'upload_app_asset' as const, subject: 'subject', clientId: 'client',
+      arguments: { appId: '123', stagedAssetId: 'staged-id' } };
+    service.previewAssetApproval(draft).subscribe();
+    http.expectOne(`${admin}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'preview-csrf' } });
+    const preview = http.expectOne(`${admin}/app-store-connect/approvals/preview`);
+    expect(preview.request.body).toEqual(draft);
+    expect(preview.request.headers.get('X-XSRF-TOKEN')).toBe('preview-csrf');
+    preview.flush({ planHash: 'hash' });
+
+    service.approveAsset(draft, 'hash').subscribe();
+    http.expectOne(`${admin}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'approval-csrf' } });
+    const approval = http.expectOne(`${admin}/app-store-connect/approvals`);
+    expect(approval.request.body).toEqual({ ...draft, expectedPlanHash: 'hash' });
+    expect(approval.request.headers.get('X-XSRF-TOKEN')).toBe('approval-csrf');
+    expect(approval.request.withCredentials).toBe(true);
+    approval.flush({});
+  });
+
+  it('sends event submission attestation only through the administrator approval request', () => {
+    const draft = {
+      tool: 'submit_app_event_for_review' as const,
+      subject: 'subject',
+      clientId: 'client',
+      arguments: { appId: '123', eventId: 'event-id' },
+    };
+    const base = `${environment.apiBaseUrl}/api/admin`;
+    service.approveAsset(draft, 'reviewed-hash', true).subscribe();
+    http.expectOne(`${base}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'token' } });
+    const approval = http.expectOne(`${base}/app-store-connect/approvals`);
+    expect(approval.request.withCredentials).toBe(true);
+    expect(approval.request.headers.get('X-XSRF-TOKEN')).toBe('token');
+    expect(approval.request.body).toEqual({
+      ...draft,
+      expectedPlanHash: 'reviewed-hash',
+      manualChecksAttested: true,
+    });
+    approval.flush({});
+  });
+
   it('loads Apple apps, versions and actual localizations with the admin session', () => {
     service.getConnectApps().subscribe();
     const apps = http.expectOne(`${environment.apiBaseUrl}/api/admin/app-store-connect/apps`);

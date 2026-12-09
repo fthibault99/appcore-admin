@@ -1,3 +1,4 @@
+import { AppStoreAssetApprovalsComponent } from '../app-store-asset-approvals/app-store-asset-approvals';
 import { AppStoreApprovalsComponent } from '../app-store-approvals/app-store-approvals';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -22,7 +23,7 @@ import { AdminHeaderComponent } from '../../shared/admin-header/admin-header';
 
 @Component({
   selector: 'app-store-connections',
-  imports: [DatePipe, AdminHeaderComponent, AppStoreApprovalsComponent],
+  imports: [DatePipe, AdminHeaderComponent, AppStoreApprovalsComponent, AppStoreAssetApprovalsComponent],
   templateUrl: './app-store-connections.html',
   styleUrl: './app-store-connections.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
