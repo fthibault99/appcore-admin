@@ -311,7 +311,7 @@ export class AppStoreApprovalsComponent implements OnInit {
   }
 
   canDeleteBatch(batch: ReleaseNotesBatchSummary): boolean {
-    return ["COMPLETED", "PARTIAL_FAILURE", "REVIEW_REQUIRED"].includes(batch.state);
+    return batch.state !== "RUNNING";
   }
 
   checkBatch(id: string, checked: boolean): void {
@@ -334,7 +334,7 @@ export class AppStoreApprovalsComponent implements OnInit {
     if (this.busy() || this.polling() || !ids.length) return;
     if (
       !window.confirm(
-        `Permanently delete the selected release-note requests from AppCore (${ids.length})? Text already saved to Apple will stay there.`,
+        `Permanently delete the selected release-note requests from AppCore (${ids.length})? Any queued requests selected for deletion will be canceled. Text already saved to Apple will stay there.`,
       )
     )
       return;

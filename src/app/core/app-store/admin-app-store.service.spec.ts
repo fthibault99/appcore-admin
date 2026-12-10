@@ -110,7 +110,7 @@ describe('AdminAppStoreService', () => {
   it('bulk deletes selected event requests with the admin session and CSRF token', () => {
     const root = `${environment.apiBaseUrl}/api/admin`;
     const ids = ['first-request', 'second-request'];
-    service.deleteApprovedEventRequests(ids).subscribe();
+    service.deleteEventRequests(ids).subscribe();
     http.expectOne(`${root}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'token' } });
     const request = http.expectOne(`${root}/app-store-connect/approval-requests/bulk-delete`);
     expect(request.request.method).toBe('POST');

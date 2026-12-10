@@ -43,9 +43,6 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
   readonly deleteError = signal('');
   readonly deleteMessage = signal('');
   readonly checkedIds = signal(new Set<string>());
-  readonly approvedRequests = computed(() =>
-    this.requests().filter((request) => this.canDelete(request)),
-  );
   readonly busy = computed(
     () => this.loading() || this.reviewing() || this.deciding() || this.deleting(),
   );
@@ -86,10 +83,6 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
       });
   }
 
-  canDelete(request: AppStoreEventApprovalSummary): boolean {
-    return request.approvalExpiresAt !== null;
-  }
-
   toggleRequest(id: string, checked: boolean): void {
     this.checkedIds.update((ids) => {
       const updated = new Set(ids);
@@ -101,7 +94,7 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
 
   toggleAll(checked: boolean): void {
     this.checkedIds.set(
-      new Set(checked ? this.approvedRequests().map((request) => request.id) : []),
+      new Set(checked ? this.requests().map((request) => request.id) : []),
     );
   }
 
@@ -119,7 +112,7 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
     this.deleteError.set('');
     this.deleteMessage.set('');
     this.service
-      .deleteApprovedEventRequests(ids)
+      .deleteEventRequests(ids)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.deleting.set(false)),
@@ -130,15 +123,15 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
           const linkedId = appStoreApprovalId(
             this.route.snapshot.queryParamMap.get(APP_STORE_APPROVAL_PARAM),
           );
-          if (linkedId && ids.includes(linkedId)) this.deletedLinkId = linkedId;
+          if (linkedId && removed.has(linkedId)) this.deletedLinkId = linkedId;
           const selectedId = this.selected()?.request.id;
-          if (selectedId && ids.includes(selectedId)) this.selected.set(null);
+          if (selectedId && removed.has(selectedId)) this.selected.set(null);
           this.checkedIds.set(new Set());
           this.requests.update((rows) => rows.filter((request) => !removed.has(request.id)));
           this.deleteMessage.set(
-            deletedIds.length
+            deletedIds.length === ids.length
               ? `Event requests deleted: ${deletedIds.length}.`
-              : 'The selected requests were already removed.',
+              : `Deleted ${deletedIds.length} of ${ids.length} selected requests. Reload any remaining requests to check their status.`,
           );
           this.load();
         },
@@ -222,7 +215,7 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
             (ids) =>
               new Set(
                 rows
-                  .filter((request) => this.canDelete(request) && ids.has(request.id))
+                  .filter((request) => ids.has(request.id))
                   .map((request) => request.id),
               ),
           );

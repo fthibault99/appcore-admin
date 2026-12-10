@@ -4,17 +4,17 @@
     <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">
       Reload requests
     </button>
-    @if (approvedRequests().length) {
+    @if (requests().length) {
       <label class="selection">
         <input
           #selectAll
           type="checkbox"
-          [checked]="checkedIds().size === approvedRequests().length"
-          [indeterminate]="checkedIds().size > 0 && checkedIds().size < approvedRequests().length"
+          [checked]="checkedIds().size === requests().length"
+          [indeterminate]="checkedIds().size > 0 && checkedIds().size < requests().length"
           [disabled]="busy()"
           (change)="toggleAll(selectAll.checked)"
         />
-        Select all approved requests shown
+        Select all requests shown
       </label>
       <button
         type="button"
@@ -39,16 +39,14 @@
     <ul class="requests">
       @for (request of requests(); track request.id) {
         <li>
-          @if (canDelete(request)) {
-            <input
-              #checkbox
-              type="checkbox"
-              [checked]="checkedIds().has(request.id)"
-              [disabled]="busy()"
-              [attr.aria-labelledby]="'event-request-' + request.id"
-              (change)="toggleRequest(request.id, checkbox.checked)"
-            />
-          }
+          <input
+            #checkbox
+            type="checkbox"
+            [checked]="checkedIds().has(request.id)"
+            [disabled]="busy()"
+            [attr.aria-labelledby]="'event-request-' + request.id"
+            (change)="toggleRequest(request.id, checkbox.checked)"
+          />
           <button
             [id]="'event-request-' + request.id"
             type="button"

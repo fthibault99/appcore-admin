@@ -152,7 +152,7 @@ export class AdminAppStoreService {
     return this.http.get<AppStoreEventApprovalSummary[]>(this.eventApprovalUrl, { withCredentials: true });
   }
 
-  deleteApprovedEventRequests(ids: string[]): Observable<{ deletedIds: string[] }> {
+  deleteEventRequests(ids: string[]): Observable<{ deletedIds: string[] }> {
     return this.withCsrf((headers) =>
       this.http.post<{ deletedIds: string[] }>(
         `${this.eventApprovalUrl}/bulk-delete`,

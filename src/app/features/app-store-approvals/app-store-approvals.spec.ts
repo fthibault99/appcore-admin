@@ -131,7 +131,7 @@ describe("AppStoreApprovalsComponent batch workflow", () => {
     ]);
     return { component, fixture };
   }
-  it("deletes selected finished requests and leaves queued or running work in the list", async () => {
+  it("deletes selected requests awaiting approval, queued or finished and leaves running work", async () => {
     const summary = {
       appName: "Brick Collector",
       version: "1.15.1",
@@ -141,14 +141,12 @@ describe("AppStoreApprovalsComponent batch workflow", () => {
     };
     const completed = { ...summary, id: batch.id, state: "COMPLETED" };
     const partial = { ...summary, id: "partial", state: "PARTIAL_FAILURE" };
-    const active = [
-      { ...summary, id: "pending", state: "PENDING_APPROVAL" },
-      { ...summary, id: "queued", state: "QUEUED" },
-      { ...summary, id: "running", state: "RUNNING" },
-    ];
+    const pending = { ...summary, id: "pending", state: "PENDING_APPROVAL" };
+    const queued = { ...summary, id: "queued", state: "QUEUED" };
+    const running = { ...summary, id: "running", state: "RUNNING" };
     service.getReleaseNotesBatches
-      .mockReturnValueOnce(of([completed, partial, ...active]))
-      .mockReturnValue(of(active));
+      .mockReturnValueOnce(of([completed, partial, pending, queued, running]))
+      .mockReturnValue(of([running]));
     service.getReleaseNotesBatch.mockReturnValue(of({ ...batch, state: "COMPLETED" }));
     const response = new Subject<{ deletedIds: string[] }>();
     service.deleteReleaseNotesBatches.mockReturnValue(response);
@@ -162,7 +160,7 @@ describe("AppStoreApprovalsComponent batch workflow", () => {
         ".request-actions input, .requests input",
       );
       const button = panel.querySelector<HTMLButtonElement>("button.delete")!;
-      expect(checkboxes).toHaveLength(3);
+      expect(checkboxes).toHaveLength(5);
       expect(button.disabled).toBe(true);
       checkboxes[1].click();
       fixture.detectChanges();
@@ -173,17 +171,15 @@ describe("AppStoreApprovalsComponent batch workflow", () => {
       expect(service.deleteReleaseNotesBatches).not.toHaveBeenCalled();
       button.click();
       button.click();
-      expect(service.deleteReleaseNotesBatches).toHaveBeenCalledExactlyOnceWith([
-        batch.id,
-        partial.id,
-      ]);
-      response.next({ deletedIds: [batch.id, partial.id] });
+      const selectedIds = [batch.id, partial.id, pending.id, queued.id];
+      expect(service.deleteReleaseNotesBatches).toHaveBeenCalledExactlyOnceWith(selectedIds);
+      response.next({ deletedIds: selectedIds });
       response.complete();
       await fixture.whenStable();
       fixture.detectChanges();
       expect(component.selectedBatch()).toBeNull();
-      expect(component.batches()).toEqual(active);
-      expect(panel.textContent).toContain("Release-note requests deleted: 2.");
+      expect(component.batches()).toEqual([running]);
+      expect(panel.textContent).toContain("Release-note requests deleted: 4.");
     } finally {
       confirm.mockRestore();
     }
