@@ -1,17 +1,37 @@
-<section
-  class="panel"
-  aria-labelledby="event-requests-title"
-  [attr.aria-busy]="loading() || reviewing() || deciding()"
->
+<section class="panel" aria-labelledby="event-requests-title" [attr.aria-busy]="busy()">
   <h2 id="event-requests-title">In-App Event requests</h2>
-  <button
-    type="button"
-    class="secondary"
-    (click)="reload()"
-    [disabled]="loading() || reviewing() || deciding()"
-  >
-    Reload requests
-  </button>
+  <div class="actions">
+    <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">
+      Reload requests
+    </button>
+    @if (approvedRequests().length) {
+      <label class="selection">
+        <input
+          #selectAll
+          type="checkbox"
+          [checked]="checkedIds().size === approvedRequests().length"
+          [indeterminate]="checkedIds().size > 0 && checkedIds().size < approvedRequests().length"
+          [disabled]="busy()"
+          (change)="toggleAll(selectAll.checked)"
+        />
+        Select all approved requests shown
+      </label>
+      <button
+        type="button"
+        class="delete"
+        (click)="deleteSelected()"
+        [disabled]="busy() || !checkedIds().size"
+      >
+        Delete selected ({{ checkedIds().size }})
+      </button>
+    }
+  </div>
+  @if (deleteMessage()) {
+    <p role="status">{{ deleteMessage() }}</p>
+  }
+  @if (deleteError()) {
+    <p class="error" role="alert">{{ deleteError() }}</p>
+  }
   @if (listError()) {
     <p class="error" role="alert">{{ listError() }}</p>
   }
@@ -19,11 +39,22 @@
     <ul class="requests">
       @for (request of requests(); track request.id) {
         <li>
+          @if (canDelete(request)) {
+            <input
+              #checkbox
+              type="checkbox"
+              [checked]="checkedIds().has(request.id)"
+              [disabled]="busy()"
+              [attr.aria-labelledby]="'event-request-' + request.id"
+              (change)="toggleRequest(request.id, checkbox.checked)"
+            />
+          }
           <button
+            [id]="'event-request-' + request.id"
             type="button"
             class="secondary"
             (click)="open(request.id)"
-            [disabled]="reviewing() || deciding()"
+            [disabled]="reviewing() || deciding() || deleting()"
             [attr.aria-pressed]="selected()?.request?.id === request.id"
           >
             {{ operation(request.tool) }} · {{ request.appId }} · {{ status(request.status) }} ·
@@ -98,15 +129,10 @@
       }
       @if (detail.request.status === 'PENDING_APPROVAL') {
         <div class="actions">
-          <button type="button" (click)="decide('approve')" [disabled]="deciding() || !detail.plan">
+          <button type="button" (click)="decide('approve')" [disabled]="busy() || !detail.plan">
             Approve
           </button>
-          <button
-            type="button"
-            class="secondary"
-            (click)="decide('reject')"
-            [disabled]="deciding()"
-          >
+          <button type="button" class="secondary" (click)="decide('reject')" [disabled]="busy()">
             Reject
           </button>
         </div>

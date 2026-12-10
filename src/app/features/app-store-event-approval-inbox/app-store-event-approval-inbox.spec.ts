@@ -41,6 +41,7 @@ describe('In-App Event approval links and inbox', () => {
     listEventApprovalRequests: ReturnType<typeof vi.fn>;
     getEventApprovalRequest: ReturnType<typeof vi.fn>;
     decideEventApprovalRequest: ReturnType<typeof vi.fn>;
+    deleteApprovedEventRequests: ReturnType<typeof vi.fn>;
   };
   let auth: { getCurrentUser: ReturnType<typeof vi.fn>; logout: ReturnType<typeof vi.fn> };
 
@@ -52,6 +53,7 @@ describe('In-App Event approval links and inbox', () => {
       listEventApprovalRequests: vi.fn(() => of([pending.request])),
       getEventApprovalRequest: vi.fn(() => of(pending)),
       decideEventApprovalRequest: vi.fn(),
+      deleteApprovedEventRequests: vi.fn(),
     };
     auth = { getCurrentUser: vi.fn(() => of({ email: 'admin@example.com' })), logout: vi.fn() };
     TestBed.configureTestingModule({
@@ -89,6 +91,68 @@ describe('In-App Event approval links and inbox', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/', LoginComponent);
     expect(service.listEventApprovalRequests).not.toHaveBeenCalled();
+  });
+
+  it('selects only previously approved requests and deletes them after confirmation', async () => {
+    const approved = {
+      ...pending.request,
+      id: '00000000-0000-4000-8000-000000000012',
+      status: 'APPROVED',
+      approvalExpiresAt: '2030-04-01T00:10:00Z',
+    };
+    const used = {
+      ...approved,
+      id: '00000000-0000-4000-8000-000000000013',
+      status: 'CONSUMED',
+    };
+    const response = new Subject<{ deletedIds: string[] }>();
+    service.listEventApprovalRequests
+      .mockReturnValueOnce(of([pending.request, approved, used]))
+      .mockReturnValueOnce(of([pending.request]));
+    service.getEventApprovalRequest.mockReturnValue(of({ ...pending, request: approved }));
+    service.deleteApprovedEventRequests.mockReturnValue(response);
+    const confirmation = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValue(true);
+
+    try {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(
+        `/app-store/connections?appStoreApproval=${approved.id}`,
+        AppStoreConnectionsComponent,
+      );
+      const inbox = harness.routeNativeElement!.querySelector('app-store-event-approval-inbox')!;
+      const checkboxes = inbox.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+      const button = inbox.querySelector<HTMLButtonElement>('button.delete')!;
+      expect(checkboxes).toHaveLength(3);
+      expect(button.disabled).toBe(true);
+
+      checkboxes[1].click();
+      harness.detectChanges();
+      expect(checkboxes[0].indeterminate).toBe(true);
+      checkboxes[0].click();
+      harness.detectChanges();
+      expect(button.textContent).toContain('(2)');
+      button.click();
+      expect(service.deleteApprovedEventRequests).not.toHaveBeenCalled();
+      button.click();
+      button.click();
+      expect(service.deleteApprovedEventRequests).toHaveBeenCalledExactlyOnceWith([
+        approved.id,
+        used.id,
+      ]);
+
+      response.next({ deletedIds: [approved.id, used.id] });
+      response.complete();
+      harness.detectChanges();
+      expect(inbox.textContent).toContain('Event requests deleted: 2.');
+      expect(inbox.textContent).toContain('Pending approval');
+      expect(inbox.querySelector('[aria-label="Selected event request"]')).toBeNull();
+      expect(inbox.querySelector('button.delete')).toBeNull();
+    } finally {
+      confirmation.mockRestore();
+    }
   });
 
   it.each(['approve', 'reject'] as const)(

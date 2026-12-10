@@ -107,6 +107,19 @@ describe('AdminAppStoreService', () => {
     }
   });
 
+  it('bulk deletes selected event requests with the admin session and CSRF token', () => {
+    const root = `${environment.apiBaseUrl}/api/admin`;
+    const ids = ['first-request', 'second-request'];
+    service.deleteApprovedEventRequests(ids).subscribe();
+    http.expectOne(`${root}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'token' } });
+    const request = http.expectOne(`${root}/app-store-connect/approval-requests/bulk-delete`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('token');
+    expect(request.request.body).toEqual({ ids });
+    request.flush({ deletedIds: ids });
+  });
+
   it('sends event submission attestation only through the administrator approval request', () => {
     const draft = {
       tool: 'submit_app_event_for_review' as const,

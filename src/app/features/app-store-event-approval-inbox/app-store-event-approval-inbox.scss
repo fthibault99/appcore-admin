@@ -1,0 +1,23 @@
+.actions {
+  align-items: baseline;
+}
+
+.selection,
+.requests li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+input[type='checkbox'] {
+  width: auto;
+  min-height: 0;
+  align-self: center;
+  flex-shrink: 0;
+}
+
+.delete {
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
+}
