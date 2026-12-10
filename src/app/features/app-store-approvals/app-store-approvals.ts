@@ -3,6 +3,7 @@ import { HttpErrorResponse } from "@angular/common/http";
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   input,
@@ -56,6 +57,12 @@ export class AppStoreApprovalsComponent implements OnInit {
   readonly batches = signal<ReleaseNotesBatchSummary[]>([]);
   readonly batchesError = signal("");
   readonly polling = signal(false);
+  readonly checkedBatchIds = signal(new Set<string>());
+  readonly deletableBatches = computed(() =>
+    this.batches().filter((batch) => this.canDeleteBatch(batch)),
+  );
+  readonly deleteMessage = signal("");
+  readonly deleteError = signal("");
   private selectionGeneration = 0;
   appId = "";
   version = "";
@@ -303,6 +310,65 @@ export class AppStoreApprovalsComponent implements OnInit {
     }
   }
 
+  canDeleteBatch(batch: ReleaseNotesBatchSummary): boolean {
+    return ["COMPLETED", "PARTIAL_FAILURE", "REVIEW_REQUIRED"].includes(batch.state);
+  }
+
+  checkBatch(id: string, checked: boolean): void {
+    this.checkedBatchIds.update((ids) => {
+      const updated = new Set(ids);
+      if (checked) updated.add(id);
+      else updated.delete(id);
+      return updated;
+    });
+  }
+
+  checkAllBatches(checked: boolean): void {
+    this.checkedBatchIds.set(
+      new Set(checked ? this.deletableBatches().map((batch) => batch.id) : []),
+    );
+  }
+
+  async deleteSelectedBatches(): Promise<void> {
+    const ids = [...this.checkedBatchIds()];
+    if (this.busy() || this.polling() || !ids.length) return;
+    if (
+      !window.confirm(
+        `Permanently delete the selected release-note requests from AppCore (${ids.length})? Text already saved to Apple will stay there.`,
+      )
+    )
+      return;
+
+    this.busy.set(true);
+    this.deleteError.set("");
+    this.deleteMessage.set("");
+    try {
+      const { deletedIds } = await firstValueFrom(
+        this.service.deleteReleaseNotesBatches(ids).pipe(takeUntilDestroyed(this.destroyRef)),
+      );
+      if (this.destroyRef.destroyed) return;
+      const removed = new Set(deletedIds);
+      const selectedId = this.selectedBatch()?.id;
+      if (selectedId && removed.has(selectedId)) this.selectedBatch.set(null);
+      this.batches.update((rows) => rows.filter((batch) => !removed.has(batch.id)));
+      this.checkedBatchIds.set(new Set());
+      this.deleteMessage.set(
+        removed.size === ids.length
+          ? `Release-note requests deleted: ${removed.size}.`
+          : `Deleted ${removed.size} of ${ids.length} selected requests. Some requests are missing or no longer eligible.`,
+      );
+    } catch (error) {
+      if (!this.destroyRef.destroyed)
+        this.deleteError.set(
+          this.errorText(error, "Unable to confirm deletion. Reload to verify the requests."),
+        );
+      return;
+    } finally {
+      this.busy.set(false);
+    }
+    void this.refreshStatus();
+  }
+
   async approve(): Promise<void> {
     const batch = this.selectedBatch();
     if (!batch || !this.canApprove()) return;
@@ -398,6 +464,14 @@ export class AppStoreApprovalsComponent implements OnInit {
             ),
           );
         }
+        this.checkedBatchIds.update(
+          (ids) =>
+            new Set(
+              this.deletableBatches()
+                .filter((batch) => ids.has(batch.id))
+                .map((batch) => batch.id),
+            ),
+        );
       }
     } catch (error) {
       if (!this.destroyRef.destroyed)
@@ -449,7 +523,10 @@ export class AppStoreApprovalsComponent implements OnInit {
     );
   }
 
-  private errorText(error: unknown): string {
+  private errorText(
+    error: unknown,
+    fallback = "Request failed. Generate a new preview before trying again.",
+  ): string {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 401) {
         void this.router.navigate(["/login"]);
@@ -468,6 +545,6 @@ export class AppStoreApprovalsComponent implements OnInit {
         return "This language must already exist in App Store Connect.";
       if (typeof error.error?.message === "string") return error.error.message;
     }
-    return "Request failed. Generate a new preview before trying again.";
+    return fallback;
   }
 }

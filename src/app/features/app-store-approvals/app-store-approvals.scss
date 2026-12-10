@@ -119,6 +119,27 @@ button:focus-visible {
   list-style: none;
   padding: 0;
 }
+.request-actions {
+  align-items: baseline;
+}
+.selection,
+.requests li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.selection input[type='checkbox'],
+.requests input[type='checkbox'] {
+  width: auto;
+  min-height: 0;
+  align-self: center;
+  flex-shrink: 0;
+}
+.delete {
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
+}
 .batch {
   margin: 1.5rem 0;
   padding: 1rem;

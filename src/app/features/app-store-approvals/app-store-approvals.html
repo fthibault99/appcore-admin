@@ -8,21 +8,56 @@
     Save all translations in one proposal. Review and approve once; AppCore then
     applies each language automatically in the background.
   </p>
-  <button
-    type="button"
-    class="secondary"
-    (click)="refreshStatus()"
-    [disabled]="polling() || busy()"
-  >
-    Reload requests
-  </button>
+  <div class="actions request-actions">
+    <button type="button" class="secondary" (click)="refreshStatus()" [disabled]="polling() || busy()">
+      Reload requests
+    </button>
+    @if (deletableBatches().length) {
+    <label class="selection">
+      <input
+        #selectAll
+        type="checkbox"
+        [checked]="checkedBatchIds().size === deletableBatches().length"
+        [indeterminate]="checkedBatchIds().size > 0 && checkedBatchIds().size < deletableBatches().length"
+        [disabled]="busy()"
+        (change)="checkAllBatches(selectAll.checked)"
+      />
+      Select all deletable requests shown
+    </label>
+    <button
+      type="button"
+      class="delete"
+      (click)="deleteSelectedBatches()"
+      [disabled]="busy() || polling() || !checkedBatchIds().size"
+    >
+      Delete selected ({{ checkedBatchIds().size }})
+    </button>
+    }
+  </div>
+  @if (deleteMessage()) {
+  <p role="status">{{ deleteMessage() }}</p>
+  }
+  @if (deleteError()) {
+  <p class="error" role="alert">{{ deleteError() }}</p>
+  }
   @if (batchesError()) {
   <p class="error" role="alert">{{ batchesError() }}</p>
   } @if (batches().length) {
   <ul class="requests">
     @for (request of batches(); track request.id) {
     <li>
+      @if (canDeleteBatch(request)) {
+      <input
+        #checkbox
+        type="checkbox"
+        [checked]="checkedBatchIds().has(request.id)"
+        [disabled]="busy()"
+        [attr.aria-labelledby]="'release-note-request-' + request.id"
+        (change)="checkBatch(request.id, checkbox.checked)"
+      />
+      }
       <button
+        [id]="'release-note-request-' + request.id"
         type="button"
         class="secondary"
         (click)="openBatch(request.id)"

@@ -63,6 +63,7 @@ describe("AppStoreApprovalsComponent batch workflow", () => {
     getConnectLocalizations: vi.fn(),
     getReleaseNotesBatches: vi.fn(),
     getReleaseNotesBatch: vi.fn(),
+    deleteReleaseNotesBatches: vi.fn(),
     proposeReleaseNotes: vi.fn(),
     approveReleaseNotesBatch: vi.fn(),
     refreshReleaseNotesBatch: vi.fn(),
@@ -130,6 +131,64 @@ describe("AppStoreApprovalsComponent batch workflow", () => {
     ]);
     return { component, fixture };
   }
+  it("deletes selected finished requests and leaves queued or running work in the list", async () => {
+    const summary = {
+      appName: "Brick Collector",
+      version: "1.15.1",
+      total: 2,
+      succeeded: 1,
+      updatedAt: batch.updatedAt,
+    };
+    const completed = { ...summary, id: batch.id, state: "COMPLETED" };
+    const partial = { ...summary, id: "partial", state: "PARTIAL_FAILURE" };
+    const active = [
+      { ...summary, id: "pending", state: "PENDING_APPROVAL" },
+      { ...summary, id: "queued", state: "QUEUED" },
+      { ...summary, id: "running", state: "RUNNING" },
+    ];
+    service.getReleaseNotesBatches
+      .mockReturnValueOnce(of([completed, partial, ...active]))
+      .mockReturnValue(of(active));
+    service.getReleaseNotesBatch.mockReturnValue(of({ ...batch, state: "COMPLETED" }));
+    const response = new Subject<{ deletedIds: string[] }>();
+    service.deleteReleaseNotesBatches.mockReturnValue(response);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    try {
+      const { component, fixture } = await setup();
+      await component.openBatch(batch.id);
+      fixture.detectChanges();
+      const panel = fixture.nativeElement as HTMLElement;
+      const checkboxes = panel.querySelectorAll<HTMLInputElement>(
+        ".request-actions input, .requests input",
+      );
+      const button = panel.querySelector<HTMLButtonElement>("button.delete")!;
+      expect(checkboxes).toHaveLength(3);
+      expect(button.disabled).toBe(true);
+      checkboxes[1].click();
+      fixture.detectChanges();
+      expect(checkboxes[0].indeterminate).toBe(true);
+      checkboxes[0].click();
+      fixture.detectChanges();
+      button.click();
+      expect(service.deleteReleaseNotesBatches).not.toHaveBeenCalled();
+      button.click();
+      button.click();
+      expect(service.deleteReleaseNotesBatches).toHaveBeenCalledExactlyOnceWith([
+        batch.id,
+        partial.id,
+      ]);
+      response.next({ deletedIds: [batch.id, partial.id] });
+      response.complete();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(component.selectedBatch()).toBeNull();
+      expect(component.batches()).toEqual(active);
+      expect(panel.textContent).toContain("Release-note requests deleted: 2.");
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
   it("saves all translations in one persistent proposal and approves once", async () => {
     const { component, fixture } = await setup();
     await component.preview();

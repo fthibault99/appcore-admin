@@ -24,10 +24,7 @@ import {
   selector: 'app-store-event-approval-inbox',
   imports: [DatePipe, JsonPipe],
   templateUrl: './app-store-event-approval-inbox.html',
-  styleUrls: [
-    '../app-store-approvals/app-store-approvals.scss',
-    './app-store-event-approval-inbox.scss',
-  ],
+  styleUrl: '../app-store-approvals/app-store-approvals.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppStoreEventApprovalInboxComponent implements OnInit {

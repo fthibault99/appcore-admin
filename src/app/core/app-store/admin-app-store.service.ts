@@ -126,6 +126,15 @@ export class AdminAppStoreService {
   getReleaseNotesBatches(): Observable<ReleaseNotesBatchSummary[]> {
     return this.http.get<ReleaseNotesBatchSummary[]>(`${environment.apiBaseUrl}/api/admin/app-store-connect/release-notes`, { withCredentials: true });
   }
+  deleteReleaseNotesBatches(ids: string[]): Observable<{ deletedIds: string[] }> {
+    return this.withCsrf((headers) =>
+      this.http.post<{ deletedIds: string[] }>(
+        `${environment.apiBaseUrl}/api/admin/app-store-connect/release-notes/bulk-delete`,
+        { ids },
+        { headers, withCredentials: true },
+      ),
+    );
+  }
   getReleaseNotesBatch(id: string): Observable<ReleaseNotesBatch> {
     return this.http.get<ReleaseNotesBatch>(`${environment.apiBaseUrl}/api/admin/app-store-connect/release-notes/${encodeURIComponent(id)}`, { withCredentials: true });
   }
