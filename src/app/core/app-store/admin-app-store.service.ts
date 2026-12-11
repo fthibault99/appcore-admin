@@ -187,6 +187,16 @@ export class AdminAppStoreService {
     );
   }
 
+  revokeConnections(subjects: string[]): Observable<{ revokedSubjects: string[] }> {
+    return this.withCsrf((headers) =>
+      this.http.post<{ revokedSubjects: string[] }>(
+        `${environment.apiBaseUrl}/api/admin/app-store-connect/connections/bulk-revoke`,
+        { subjects },
+        { headers, withCredentials: true },
+      ),
+    );
+  }
+
   generateReconnectCode(subject: string): Observable<AppStorePairingCode> {
     return this.withCsrf((headers) =>
       this.http.post<AppStorePairingCode>(

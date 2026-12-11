@@ -24,7 +24,13 @@ import { AdminHeaderComponent } from '../../shared/admin-header/admin-header';
 
 @Component({
   selector: 'app-store-connections',
-  imports: [DatePipe, AdminHeaderComponent, AppStoreApprovalsComponent, AppStoreAssetApprovalsComponent, AppStoreEventApprovalInboxComponent],
+  imports: [
+    DatePipe,
+    AdminHeaderComponent,
+    AppStoreApprovalsComponent,
+    AppStoreAssetApprovalsComponent,
+    AppStoreEventApprovalInboxComponent,
+  ],
   templateUrl: './app-store-connections.html',
   styleUrl: './app-store-connections.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,6 +45,12 @@ export class AppStoreConnectionsComponent implements OnInit {
   readonly copyMessage = signal<string | null>(null);
   readonly copyError = signal<string | null>(null);
   readonly generatingSubject = signal<string | null>(null);
+  readonly selectedSubjects = signal(new Set<string>());
+  readonly revoking = signal(false);
+  readonly revokeNotice = signal<string | null>(null);
+  readonly revokeError = signal<string | null>(null);
+  readonly busy = computed(() => this.isLoading() || !!this.generatingSubject() || this.revoking());
+  readonly selectionLimit = 100;
   readonly pairingCode = signal<AppStorePairingCode | null>(null);
   readonly pairingError = signal<string | null>(null);
   readonly pairingNotice = signal<string | null>(null);
@@ -52,7 +64,7 @@ export class AppStoreConnectionsComponent implements OnInit {
   }
 
   load(): void {
-    if (this.isLoading() || this.generatingSubject()) return;
+    if (this.busy()) return;
     this.clearPairingCode();
     this.isLoading.set(true);
     this.errorMessage.set(null);
@@ -65,7 +77,17 @@ export class AppStoreConnectionsComponent implements OnInit {
         finalize(() => this.isLoading.set(false)),
       )
       .subscribe({
-        next: (connections) => this.connections.set(connections),
+        next: (connections) => {
+          this.connections.set(connections);
+          this.selectedSubjects.update(
+            (selected) =>
+              new Set(
+                connections
+                  .filter(({ subject }) => selected.has(subject))
+                  .map(({ subject }) => subject),
+              ),
+          );
+        },
         error: (error: unknown) => {
           if (
             error instanceof HttpErrorResponse &&
@@ -85,8 +107,67 @@ export class AppStoreConnectionsComponent implements OnInit {
       });
   }
 
+  selectSubject(subject: string, checked: boolean): void {
+    if (this.busy() || (checked && this.selectedSubjects().size >= this.selectionLimit)) return;
+    this.selectedSubjects.update((subjects) => {
+      const updated = new Set(subjects);
+      if (checked) updated.add(subject);
+      else updated.delete(subject);
+      return updated;
+    });
+  }
+
+  revokeSelected(): void {
+    const selected = this.selectedSubjects();
+    if (this.busy() || !selected.size) return;
+    const includesAllowlisted = this.connections().some(
+      (connection) => connection.allowlisted && selected.has(connection.subject),
+    );
+    const warning = includesAllowlisted
+      ? ' Your selection includes an allowlisted connection. ChatGPT will lose access through it.'
+      : '';
+    if (
+      !window.confirm(
+        `Revoke the selected App Store Connect connections (${selected.size})?${warning}`,
+      )
+    )
+      return;
+
+    this.revoking.set(true);
+    this.revokeNotice.set(null);
+    this.revokeError.set(null);
+    this.service
+      .revokeConnections([...selected])
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.revoking.set(false)),
+      )
+      .subscribe({
+        next: ({ revokedSubjects }) => {
+          const revoked = new Set(revokedSubjects);
+          this.connections.update((rows) => rows.filter(({ subject }) => !revoked.has(subject)));
+          this.selectedSubjects.set(new Set());
+          this.revokeNotice.set(
+            revoked.size === selected.size
+              ? `Connections removed: ${revoked.size}.`
+              : `Removed ${revoked.size} of ${selected.size} selected connections. Reload to check the current list.`,
+          );
+          if (includesAllowlisted) this.clearPairingCode();
+        },
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 401) {
+            void this.router.navigate(['/login']);
+            return;
+          }
+          this.revokeError.set(
+            'Unable to confirm removal. Reload connections to verify their status.',
+          );
+        },
+      });
+  }
+
   generateReconnectCode(connection: AppStoreConnection): void {
-    if (!connection.allowlisted || this.generatingSubject() || this.isLoading()) return;
+    if (!connection.allowlisted || this.busy()) return;
     this.clearPairingCode();
     this.generatingSubject.set(connection.subject);
     this.service

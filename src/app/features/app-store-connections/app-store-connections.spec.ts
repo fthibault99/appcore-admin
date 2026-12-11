@@ -22,6 +22,7 @@ describe('AppStoreConnectionsComponent', () => {
     listEventApprovalRequests: ReturnType<typeof vi.fn>;
     getConnectApps: ReturnType<typeof vi.fn>;
     getConnections: ReturnType<typeof vi.fn>;
+    revokeConnections: ReturnType<typeof vi.fn>;
     generateReconnectCode: ReturnType<typeof vi.fn>;
   };
   beforeEach(async () => {
@@ -31,6 +32,7 @@ describe('AppStoreConnectionsComponent', () => {
       listEventApprovalRequests: vi.fn(() => of([])),
       getConnectApps: vi.fn(() => of([])),
       getConnections: vi.fn(() => of([row])),
+      revokeConnections: vi.fn(),
       generateReconnectCode: vi.fn(() =>
         of({ code: '583214', expiresAt: new Date(Date.now() + 600_000).toISOString() }),
       ),
@@ -64,6 +66,50 @@ describe('AppStoreConnectionsComponent', () => {
     expect(element.querySelectorAll('.badge')[0].textContent).toBe('Not allowlisted');
     expect(element.querySelectorAll('.badge')[1].textContent).toBe('Allowlisted');
     expect(fixture.componentInstance.allowlistedCount()).toBe(1);
+  });
+
+  it('revokes only the selected connections and preserves the allowlisted connection', () => {
+    const unused = { ...row, subject: 'unused' };
+    const kept = { ...row, subject: 'kept', allowlisted: true };
+    service.getConnections.mockReturnValue(of([row, unused, kept]));
+    const result = new Subject<{ revokedSubjects: string[] }>();
+    service.revokeConnections.mockReturnValue(result);
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const button = page.querySelector<HTMLButtonElement>('button.remove')!;
+    const checkboxes = page.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]');
+    expect(button.disabled).toBe(true);
+    checkboxes[0].click();
+    checkboxes[1].click();
+    fixture.detectChanges();
+    expect(button.textContent).toContain('(2)');
+    button.click();
+    expect(service.revokeConnections).not.toHaveBeenCalled();
+    button.click();
+    button.click();
+    expect(service.revokeConnections).toHaveBeenCalledExactlyOnceWith([
+      row.subject,
+      unused.subject,
+    ]);
+    result.next({ revokedSubjects: [row.subject, unused.subject] });
+    result.complete();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.connections()).toEqual([kept]);
+    expect(fixture.componentInstance.allowlistedCount()).toBe(1);
+    expect(page.querySelector('tbody')?.textContent).toContain(kept.subject);
+    expect(page.textContent).toContain('Connections removed: 2.');
+  });
+
+  it('warns before revoking an allowlisted connection', () => {
+    service.getConnections.mockReturnValue(of([{ ...row, allowlisted: true }]));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fixture.detectChanges();
+    fixture.componentInstance.selectSubject(row.subject, true);
+    fixture.componentInstance.revokeSelected();
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('ChatGPT will lose access'));
+    expect(service.revokeConnections).not.toHaveBeenCalled();
   });
 
   it('keeps loading and failure distinct from an empty result and supports retry', () => {

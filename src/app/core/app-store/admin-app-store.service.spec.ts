@@ -162,6 +162,19 @@ describe('AdminAppStoreService', () => {
     expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('token'); request.flush({});
   });
 
+  it('revokes the selected connections with the admin session and CSRF token', () => {
+    const root = `${environment.apiBaseUrl}/api/admin`;
+    const subjects = ['first', 'second'];
+    service.revokeConnections(subjects).subscribe();
+    http.expectOne(`${root}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'token' } });
+    const request = http.expectOne(`${root}/app-store-connect/connections/bulk-revoke`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('token');
+    expect(request.request.body).toEqual({ subjects });
+    request.flush({ revokedSubjects: subjects });
+  });
+
   it('generates a reconnect code with the admin session and CSRF', () => {
     const result = { code: '583214', expiresAt: '2030-01-01T00:10:00Z' };
     service

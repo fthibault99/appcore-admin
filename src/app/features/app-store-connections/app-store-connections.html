@@ -5,7 +5,7 @@
       <h1>App Store Connect</h1>
       <p>Manage ChatGPT connections and review App Store requests.</p>
     </div>
-    <button type="button" (click)="load()" [disabled]="isLoading() || !!generatingSubject()">
+    <button type="button" (click)="load()" [disabled]="busy()">
       {{ isLoading() ? 'Loading…' : 'Reload connections' }}
     </button>
   </header>
@@ -47,7 +47,7 @@
       <p class="muted" role="status">{{ pairingNotice() }}</p>
     }
   </section>
-  <section class="panel" aria-label="App Store Connect connections" [attr.aria-busy]="isLoading()">
+  <section class="panel" aria-label="App Store Connect connections" [attr.aria-busy]="busy()">
     @if (errorMessage()) {
       <p class="error" role="alert">{{ errorMessage() }}</p>
     }
@@ -56,6 +56,12 @@
     }
     @if (copyError()) {
       <p class="error" role="alert">{{ copyError() }}</p>
+    }
+    @if (revokeNotice()) {
+      <p class="success" role="status">{{ revokeNotice() }}</p>
+    }
+    @if (revokeError()) {
+      <p class="error" role="alert">{{ revokeError() }}</p>
     }
     @if (isLoading()) {
       <p class="state" role="status">Loading connections…</p>
@@ -71,6 +77,19 @@
           ><span>Allowlisted</span>
         </div>
       </div>
+      <div class="connection-actions">
+        <button
+          type="button"
+          class="remove"
+          (click)="revokeSelected()"
+          [disabled]="busy() || !selectedSubjects().size"
+        >
+          {{ revoking() ? 'Removing…' : 'Remove selected (' + selectedSubjects().size + ')' }}
+        </button>
+        @if (selectedSubjects().size === selectionLimit) {
+          <span class="muted">Remove up to {{ selectionLimit }} connections at a time.</span>
+        }
+      </div>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Connections table">
         <table>
           <caption>
@@ -78,6 +97,7 @@
           </caption>
           <thead>
             <tr>
+              <th scope="col">Select</th>
               <th scope="col">OAuth subject</th>
               <th scope="col">Client</th>
               <th scope="col">Application identity</th>
@@ -89,6 +109,20 @@
           <tbody>
             @for (connection of connections(); track connection.subject) {
               <tr>
+                <td>
+                  <input
+                    #checkbox
+                    type="checkbox"
+                    [checked]="selectedSubjects().has(connection.subject)"
+                    [disabled]="
+                      busy() ||
+                      (!selectedSubjects().has(connection.subject) &&
+                        selectedSubjects().size >= selectionLimit)
+                    "
+                    [attr.aria-label]="'Select OAuth subject ' + connection.subject"
+                    (change)="selectSubject(connection.subject, checkbox.checked)"
+                  />
+                </td>
                 <th scope="row">
                   <code>{{ connection.subject }}</code
                   ><button
@@ -115,7 +149,7 @@
                     <button
                       type="button"
                       class="reconnect"
-                      [disabled]="!!generatingSubject() || isLoading()"
+                      [disabled]="busy()"
                       [attr.aria-label]="'Generate reconnection code for ' + connection.subject"
                       (click)="generateReconnectCode(connection)"
                     >
