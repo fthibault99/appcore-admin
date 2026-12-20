@@ -62,7 +62,10 @@
                 </button>
               </div>
             </div>
-            <button type="button" class="secondary" (click)="edit(application)">Edit</button>
+            <div class="actions">
+              <a [routerLink]="['/app-store/applications', application.id, 'promotions']">Promotions</a>
+              <button type="button" class="secondary" (click)="edit(application)">Edit</button>
+            </div>
           </article>
         }
       </div>

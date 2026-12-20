@@ -1,0 +1,163 @@
+<app-admin-header />
+<main class="page-shell">
+  <a routerLink="/app-store/applications">App Store Applications</a>
+  <header class="page-heading">
+    <div>
+      <h1>Promotions</h1>
+      @if (application(); as app) {
+        <p class="muted">{{ app.displayName }}</p>
+      }
+    </div>
+    @if (application() && !error()) {
+      <button
+        type="button"
+        [disabled]="pending() || creating()"
+        (click)="creating.set(true); actionError.set(''); success.set('')"
+      >
+        Create campaign
+      </button>
+    }
+  </header>
+
+  @if (actionError()) {
+    <p class="error" role="alert">{{ actionError() }}</p>
+  }
+  @if (success()) {
+    <p class="success" role="status">{{ success() }}</p>
+  }
+  @if (creating() && application(); as app) {
+    <section class="panel">
+      <h2>Create campaign</h2>
+      <app-promotion-form
+        [application]="app.displayName"
+        [busy]="pending()"
+        (save)="create($event)"
+        (cancel)="creating.set(false)"
+      />
+    </section>
+  }
+
+  <section class="panel">
+    <div class="row push">
+      <h2>Campaigns</h2>
+      <button type="button" class="secondary" [disabled]="loading() || pending()" (click)="load()">
+        Refresh
+      </button>
+    </div>
+    @if (loading()) {
+      <p class="state" role="status">Loading campaigns…</p>
+    } @else if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    } @else if (!campaigns().length) {
+      <p class="state">No campaigns for this application.</p>
+    } @else {
+      <div class="row">
+        <label
+          >Status
+          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+            <option value="">All statuses</option>
+            @for (status of statuses; track status) {
+              <option [value]="status">{{ labels.status[status] }}</option>
+            }
+          </select>
+        </label>
+        <label
+          >Promotion key
+          <select [ngModel]="keyFilter()" (ngModelChange)="keyFilter.set($event)">
+            <option value="">All promotion keys</option>
+            <option value="CUSTOMER_GIFT">Customer gift</option>
+            <option value="PAYWALL_OFFER">Paywall offer</option>
+          </select>
+        </label>
+      </div>
+      @if (statsFailed()) {
+        <p class="error" role="alert">Some inventory counts are unavailable. Refresh to retry.</p>
+      }
+      <p class="muted spaced">
+        Schedule displayed in {{ zone }}. End and expiration times are exclusive.
+      </p>
+      @if (!rows().length) {
+        <p class="state">No campaigns match these filters.</p>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Campaign</th>
+                <th>Status</th>
+                <th>Distribution schedule</th>
+                <th>Apple expiration</th>
+                <th>Inventory</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.campaign.id) {
+                @let campaign = row.campaign;
+                @let promo = campaign.promotion;
+                <tr>
+                  <td>
+                    <a [routerLink]="[campaign.id]">{{ promo.name }}</a
+                    ><small
+                      >{{ labels.key[promo.promotionKey] }} ·
+                      {{ labels.offer[promo.offerType] }}</small
+                    >
+                    <small
+                      >{{ labels.distribution[promo.distributionType] }} ·
+                      {{ labels.customer[promo.customerType] }}</small
+                    >
+                  </td>
+                  <td>
+                    <span class="badge" [attr.data-status]="row.status">{{
+                      labels.status[row.status]
+                    }}</span>
+                  </td>
+                  <td>
+                    {{ promo.startsAt | date: 'medium'
+                    }}<small>Ends {{ promo.endsAt | date: 'medium' }}</small>
+                  </td>
+                  <td>{{ promo.codeExpiresAt | date: 'medium' }}</td>
+                  <td>
+                    @if (row.stats; as counts) {
+                      {{ counts.importedCount }} imported
+                      <small
+                        >{{ counts.assignedCount }} assigned ·
+                        {{ counts.remainingDistributableCount }} distributable</small
+                      >
+                    } @else {
+                      {{
+                        promo.distributionType === 'SHARED_CODE' ? 'Shared offer' : 'Unavailable'
+                      }}
+                    }
+                  </td>
+                  <td>
+                    <div class="actions">
+                      <a [routerLink]="[campaign.id]" [queryParams]="{ edit: 1 }">Edit</a>
+                      @if (promo.distributionType === 'UNIQUE_CODE') {
+                        <a [routerLink]="[campaign.id]" [queryParams]="{ import: 1 }"
+                          >Import codes</a
+                        >
+                      }
+                      <button
+                        type="button"
+                        class="secondary"
+                        [disabled]="
+                          pending() ||
+                          (!campaign.enabled &&
+                            (row.status === 'ended' || row.status === 'expired'))
+                        "
+                        (click)="toggle(campaign)"
+                      >
+                        {{ campaign.enabled ? 'Deactivate' : 'Activate' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+</main>

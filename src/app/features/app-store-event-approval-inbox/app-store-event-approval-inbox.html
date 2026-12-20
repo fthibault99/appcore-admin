@@ -1,5 +1,5 @@
 <section class="panel" aria-labelledby="event-requests-title" [attr.aria-busy]="busy()">
-  <h2 id="event-requests-title">In-App Event requests</h2>
+  <h2 id="event-requests-title">App Store change requests</h2>
   <div class="actions request-actions">
     <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">
       Reload requests
@@ -62,7 +62,7 @@
       }
     </ul>
   } @else if (!loading() && !listError()) {
-    <p>Event requests from ChatGPT appear here.</p>
+    <p>Metadata and In-App Event requests from ChatGPT appear here.</p>
   }
   @if (reviewing()) {
     <p role="status">Loading the request…</p>
@@ -74,7 +74,7 @@
     <p class="error" role="alert">{{ decisionError() }}</p>
   }
   @if (selected(); as detail) {
-    <section class="batch" aria-label="Selected event request">
+    <section class="batch" aria-label="Selected App Store change request">
       <h3>{{ operation(detail.request.tool) }} · {{ detail.request.appId }}</h3>
       <p role="status">{{ status(detail.request.status) }}</p>
       <dl>

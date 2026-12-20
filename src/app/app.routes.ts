@@ -61,6 +61,16 @@ export const routes: Routes = [
     canActivate: [adminAuthGuard],
   },
   {
+    path: 'app-store/applications/:applicationId/promotions/:campaignId',
+    loadComponent: () => import('./features/app-store-promotions/promotion-detail').then(m => m.PromotionDetailComponent),
+    canActivate: [adminAuthGuard],
+  },
+  {
+    path: 'app-store/applications/:applicationId/promotions',
+    loadComponent: () => import('./features/app-store-promotions/promotion-list').then(m => m.PromotionListComponent),
+    canActivate: [adminAuthGuard],
+  },
+  {
     path: 'app-store/applications',
     component: AppStoreApplicationsComponent,
     canActivate: [adminAuthGuard],

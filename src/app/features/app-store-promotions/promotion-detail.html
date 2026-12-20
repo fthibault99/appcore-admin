@@ -1,0 +1,344 @@
+<app-admin-header />
+<main class="page-shell">
+  <a [routerLink]="listRoute()">Promotions</a>
+  @if (loading()) {
+    <p class="state" role="status">Loading campaign…</p>
+  } @else if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    <button type="button" class="secondary" (click)="load()">Retry</button>
+  } @else if (campaign(); as item) {
+    @let promo = item.promotion;
+    <header class="page-heading">
+      <div>
+        <h1>{{ promo.name }}</h1>
+        <div class="row">
+          <span class="muted">{{ application()?.displayName }}</span>
+          <span class="badge" [attr.data-status]="status()">{{ labels.status[status()] }}</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button
+          type="button"
+          class="secondary"
+          [disabled]="!!pending() || editing()"
+          (click)="editing.set(true)"
+        >
+          Edit campaign
+        </button>
+        <button
+          type="button"
+          [disabled]="
+            !!pending() || (!item.enabled && (status() === 'ended' || status() === 'expired'))
+          "
+          (click)="toggle()"
+        >
+          {{ pending() === 'toggle' ? 'Saving…' : item.enabled ? 'Deactivate' : 'Activate' }}
+        </button>
+      </div>
+    </header>
+    @if (actionError()) {
+      <p class="error" role="alert">{{ actionError() }}</p>
+    }
+    @if (success()) {
+      <p class="success" role="status">{{ success() }}</p>
+    }
+
+    @if (editing()) {
+      <section class="panel">
+        <h2>Edit campaign</h2>
+        <app-promotion-form
+          [application]="application()?.displayName ?? ''"
+          [campaign]="item"
+          [available]="statistics()?.availableCount"
+          [busy]="!!pending()"
+          (save)="edit($event)"
+          (cancel)="editing.set(false)"
+        />
+      </section>
+    }
+
+    @if (promo.distributionType === 'UNIQUE_CODE' && prioritizeImport()) {
+      <ng-container *ngTemplateOutlet="importPanel" />
+    }
+
+    <section class="panel">
+      <h2>Campaign overview</h2>
+      @if (item.description) {
+        <p class="description">{{ item.description }}</p>
+      }
+      <dl>
+        <div>
+          <dt>Promotion key</dt>
+          <dd>{{ labels.key[promo.promotionKey] }}</dd>
+        </div>
+        <div>
+          <dt>Offer type</dt>
+          <dd>{{ labels.offer[promo.offerType] }}</dd>
+        </div>
+        <div>
+          <dt>Distribution type</dt>
+          <dd>{{ labels.distribution[promo.distributionType] }}</dd>
+        </div>
+        <div>
+          <dt>Customer type</dt>
+          <dd>{{ labels.customer[promo.customerType] }}</dd>
+        </div>
+        <div>
+          <dt>Distribution start</dt>
+          <dd>{{ promo.startsAt | date: 'medium' }}</dd>
+        </div>
+        <div>
+          <dt>Distribution end</dt>
+          <dd>{{ promo.endsAt | date: 'medium' }}</dd>
+        </div>
+        <div>
+          <dt>Apple code expiration</dt>
+          <dd>{{ promo.codeExpiresAt | date: 'medium' }}</dd>
+        </div>
+      </dl>
+      <p class="muted">Schedule displayed in {{ zone }}. End and expiration times are exclusive.</p>
+      <h3 class="spaced">Eligibility conditions</h3>
+      <dl>
+        <div>
+          <dt>Minimum application launches</dt>
+          <dd>{{ promo.minimumLaunchCount ?? 'None' }}</dd>
+        </div>
+        <div>
+          <dt>Minimum collection count</dt>
+          <dd>{{ promo.minimumCollectionCount ?? 'None' }}</dd>
+        </div>
+        <div>
+          <dt>Minimum days since installation</dt>
+          <dd>{{ promo.minimumDaysSinceInstallation ?? 'None' }}</dd>
+        </div>
+      </dl>
+      @if (promo.promotionKey === 'CUSTOMER_GIFT') {
+        <p class="muted">
+          Gift eligibility uses the app’s declared premium status and customer UUID. These values
+          can be changed by the client.
+        </p>
+      }
+    </section>
+
+    @if (promo.distributionType === 'SHARED_CODE') {
+      <section class="panel">
+        <h2>Shared offer</h2>
+        <dl>
+          <div>
+            <dt>Code and Apple redemption URL</dt>
+            <dd>{{ item.sharedCodeConfigured ? 'Configured' : 'Missing' }}</dd>
+          </div>
+          <div>
+            <dt>First handed out</dt>
+            <dd>
+              {{
+                item.sharedFirstDistributedAt
+                  ? (item.sharedFirstDistributedAt | date: 'medium')
+                  : 'Pending'
+              }}
+            </dd>
+          </div>
+        </dl>
+        <p class="muted">Apple manages the shared code’s redemption limits.</p>
+      </section>
+    } @else {
+      <section class="panel">
+        <div class="row push">
+          <h2>Distribution statistics</h2>
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="statsLoading() || !!pending()"
+            (click)="refreshStatistics()"
+          >
+            Refresh statistics
+          </button>
+        </div>
+        @if (statsLoading()) {
+          <p class="state" role="status">Loading statistics…</p>
+        }
+        @if (statsError()) {
+          <p class="error" role="alert">{{ statsError() }}</p>
+        }
+        @if (statistics(); as stats) {
+          <div class="metrics spaced">
+            <div>
+              Imported codes<strong>{{ stats.importedCount | number }}</strong>
+            </div>
+            <div>
+              Assigned codes<strong>{{ stats.assignedCount | number }}</strong>
+            </div>
+            <div>
+              Available in stock<strong>{{ stats.availableCount | number }}</strong>
+            </div>
+            <div>
+              Maximum distributions<strong>{{
+                stats.maxDistributions === null ? 'Unlimited' : (stats.maxDistributions | number)
+              }}</strong>
+            </div>
+            <div>
+              Remaining distributable<strong>{{
+                stats.remainingDistributableCount | number
+              }}</strong>
+            </div>
+            <div>
+              Distribution percentage<strong
+                >{{ stats.distributionPercentage | number: '1.0-1' }}%</strong
+              >
+            </div>
+          </div>
+          <progress
+            [value]="stats.distributionPercentage"
+            max="100"
+            aria-label="Percentage of imported codes assigned"
+          ></progress>
+          <p class="muted">
+            Assigned codes measure AppCore distributions. Apple tracks redemptions separately.
+          </p>
+        }
+      </section>
+
+      @if (!prioritizeImport()) {
+        <ng-container *ngTemplateOutlet="importPanel" />
+      }
+
+      <section class="panel">
+        <h2>Promotion codes</h2>
+        <label class="row"
+          >Status on this page
+          <select [ngModel]="codeFilter()" (ngModelChange)="codeFilter.set($event)">
+            <option value="all">All</option>
+            <option value="available">Available</option>
+            <option value="assigned">Assigned</option>
+          </select>
+        </label>
+        @if (codesLoading()) {
+          <p class="state" role="status">Loading codes…</p>
+        } @else if (codesError()) {
+          <p class="error" role="alert">{{ codesError() }}</p>
+          <button type="button" class="secondary" (click)="loadCodes(codePage()?.page ?? 0)">
+            Retry
+          </button>
+        } @else if (codePage(); as page) {
+          @if (!page.totalElements) {
+            <p class="state">No codes imported yet.</p>
+          } @else {
+            @if (visibleCodes().length) {
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Masked code</th>
+                      <th>Status</th>
+                      <th>Assigned at</th>
+                      <th>Created at</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (code of visibleCodes(); track code.id) {
+                      <tr>
+                        <td>{{ code.maskedCode }}</td>
+                        <td>{{ code.assignedAt ? 'Assigned' : 'Available' }}</td>
+                        <td>{{ code.assignedAt ? (code.assignedAt | date: 'medium') : '—' }}</td>
+                        <td>{{ code.createdAt | date: 'medium' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="state">No codes on this page match the filter.</p>
+            }
+            <div class="row push spaced">
+              <span>Page {{ page.page + 1 }} · {{ page.totalElements | number }} codes total</span>
+              <div class="actions">
+                <button
+                  type="button"
+                  class="secondary"
+                  [disabled]="page.page === 0 || !!pending()"
+                  (click)="loadCodes(page.page - 1)"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  [disabled]="(page.page + 1) * page.size >= page.totalElements || !!pending()"
+                  (click)="loadCodes(page.page + 1)"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          }
+        }
+      </section>
+    }
+  }
+</main>
+
+<ng-template #importPanel>
+  <section class="panel">
+    <h2>Import Apple codes</h2>
+    <p class="muted">
+      Choose the UTF-8 CSV from App Store Connect. The file has two columns, code and redemption
+      URL, and no header. Maximum size 1 MiB.
+    </p>
+    <div class="file-zone" (dragover)="$event.preventDefault()" (drop)="dropFile($event)">
+      <label
+        >Choose or drop a CSV file
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          [disabled]="!!pending()"
+          (change)="selectFile($event)"
+        />
+      </label>
+      @if (file(); as selection) {
+        <p class="spaced">Selected file · {{ selection.name }}</p>
+      }
+    </div>
+    <button type="button" [disabled]="!file() || !!pending()" (click)="importCodes()">
+      {{ pending() === 'import' ? 'Importing…' : 'Import codes' }}
+    </button>
+    @if (importError()) {
+      <p class="error" role="alert">{{ importError() }}</p>
+    }
+    @if (importResult(); as result) {
+      <div class="metrics spaced" role="status">
+        <div>
+          Total rows<strong>{{ result.totalRows }}</strong>
+        </div>
+        <div>
+          Imported<strong>{{ result.importedCount }}</strong>
+        </div>
+        <div>
+          Duplicates<strong>{{ result.duplicateCount }}</strong>
+        </div>
+        <div>
+          Invalid<strong>{{ result.invalidCount }}</strong>
+        </div>
+      </div>
+      @if (result.errors.length) {
+        <div class="import-results spaced">
+          <table>
+            <thead>
+              <tr>
+                <th>CSV line</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (error of result.errors; track error.line) {
+                <tr>
+                  <td>{{ error.line }}</td>
+                  <td>{{ error.reason }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+</ng-template>

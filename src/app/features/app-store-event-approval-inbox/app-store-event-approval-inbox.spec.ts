@@ -76,6 +76,38 @@ describe('In-App Event approval links and inbox', () => {
     expect(rendered).toContain('asc-client');
   });
 
+  it('displays and approves a metadata change request', async () => {
+    const metadata: AppStoreEventApprovalDetail = {
+      ...pending,
+      request: { ...pending.request, tool: 'update_app_metadata' },
+      arguments: {
+        appId: '6503181781',
+        version: '1.19.1',
+        locale: 'pl',
+        metadata: { subtitle: 'Zestawy', description: 'Opis', keywords: 'klocki' },
+      },
+    };
+    service.listEventApprovalRequests.mockReturnValue(of([metadata.request]));
+    service.getEventApprovalRequest.mockReturnValue(of(metadata));
+    service.decideEventApprovalRequest.mockReturnValue(
+      of({ ...metadata.request, status: 'APPROVED' }),
+    );
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(link, AppStoreConnectionsComponent);
+    const inbox = harness.routeNativeElement!.querySelector('app-store-event-approval-inbox')!;
+    expect(inbox.textContent).toContain('Update app metadata');
+    expect(inbox.textContent).toContain('Zestawy');
+    const approve = Array.from(inbox.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Approve',
+    )!;
+    approve.click();
+    expect(service.decideEventApprovalRequest).toHaveBeenCalledExactlyOnceWith(
+      id,
+      'approve',
+      metadata.planHash,
+    );
+  });
+
   it('preserves the request through the login guard without loading inbox data', async () => {
     auth.getCurrentUser.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
     const harness = await RouterTestingHarness.create();
@@ -147,8 +179,8 @@ describe('In-App Event approval links and inbox', () => {
       response.next({ deletedIds: [pending.request.id, approved.id, used.id] });
       response.complete();
       harness.detectChanges();
-      expect(inbox.textContent).toContain('Event requests deleted: 3.');
-      expect(inbox.querySelector('[aria-label="Selected event request"]')).toBeNull();
+      expect(inbox.textContent).toContain('App Store change requests deleted: 3.');
+      expect(inbox.querySelector('[aria-label="Selected App Store change request"]')).toBeNull();
       expect(inbox.querySelector('button.delete')).toBeNull();
     } finally {
       confirmation.mockRestore();
@@ -165,7 +197,7 @@ describe('In-App Event approval links and inbox', () => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl(link, AppStoreConnectionsComponent);
       const area = harness.routeNativeElement?.querySelector(
-        '[aria-label="Selected event request"]',
+        '[aria-label="Selected App Store change request"]',
       );
       const button = Array.from(area?.querySelectorAll('button') ?? []).find(
         (candidate) =>

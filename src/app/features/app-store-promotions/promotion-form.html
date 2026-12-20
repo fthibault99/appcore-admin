@@ -1,0 +1,165 @@
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <fieldset [disabled]="busy()">
+    <h3>General information</h3>
+    <div class="form-grid">
+      <label>Application<input [value]="application()" readonly /></label>
+      <label>Campaign name<input formControlName="name" maxlength="120" /></label>
+      @if (campaign()) {
+        <label
+          >Promotion key<input [value]="labels.key[form.controls.promotionKey.value]" readonly
+        /></label>
+      } @else {
+        <label
+          >Promotion key
+          <select formControlName="promotionKey" (change)="setDefaults()">
+            <option value="CUSTOMER_GIFT">Customer gift</option>
+            <option value="PAYWALL_OFFER">Paywall offer</option>
+          </select>
+        </label>
+      }
+      <label class="full"
+        >Description (optional)<textarea
+          formControlName="description"
+          maxlength="4000"
+          rows="2"
+        ></textarea>
+      </label>
+    </div>
+
+    <h3 class="spaced">Offer configuration</h3>
+    <div class="form-grid">
+      <label
+        >Offer type<input
+          [value]="
+            labels.offer[form.controls.promotionKey.value === 'CUSTOMER_GIFT' ? 'FREE' : 'DISCOUNT']
+          "
+          readonly
+      /></label>
+      @if (campaign() || form.controls.promotionKey.value === 'CUSTOMER_GIFT') {
+        <label
+          >Distribution type<input
+            [value]="labels.distribution[form.controls.distributionType.value]"
+            readonly
+        /></label>
+      } @else {
+        <label
+          >Distribution type
+          <select formControlName="distributionType" (change)="clearUnusedDistributionFields()">
+            <option value="SHARED_CODE">Shared code</option>
+            <option value="UNIQUE_CODE">Individual codes</option>
+          </select>
+        </label>
+      }
+      <label
+        >Customer type<input
+          [value]="
+            labels.customer[
+              form.controls.promotionKey.value === 'CUSTOMER_GIFT' ? 'PREMIUM' : 'FREE'
+            ]
+          "
+          readonly
+      /></label>
+    </div>
+
+    <h3 class="spaced">Schedule</h3>
+    <p class="muted">
+      Times use {{ zone }} and are saved in UTC. The end and expiration times are exclusive. For a
+      full final day, set the cutoff to midnight at the start of the next day.
+    </p>
+    <div class="form-grid">
+      <label
+        >Distribution start<input type="datetime-local" step="1" formControlName="startsAt"
+      /></label>
+      <label
+        >Distribution end<input type="datetime-local" step="1" formControlName="endsAt"
+      /></label>
+      <label
+        >Apple code expiration<input type="datetime-local" step="1" formControlName="codeExpiresAt"
+      /></label>
+      <label class="checkbox"><input type="checkbox" formControlName="enabled" /> Enabled</label>
+    </div>
+
+    <h3 class="spaced">Distribution limits</h3>
+    @if (form.controls.distributionType.value === 'UNIQUE_CODE') {
+      <div class="form-grid">
+        <label
+          >Maximum distributions<input
+            type="number"
+            min="1"
+            step="1"
+            formControlName="maxDistributions"
+        /></label>
+        @if (available() !== undefined) {
+          <label>Available codes in stock<input [value]="available()" readonly /></label>
+        }
+      </div>
+      <p class="muted spaced">
+        Leave the limit blank to use all available stock. The limit can be lower than the imported
+        count.
+      </p>
+    } @else if (campaign()?.sharedFirstDistributedAt) {
+      <p class="muted">The shared offer has been issued. Its code and redemption URL are fixed.</p>
+    } @else {
+      @if (campaign()?.sharedCodeConfigured) {
+        <p class="muted">Leave both fields blank to keep the existing shared offer.</p>
+      }
+      <div class="form-grid">
+        <label
+          >Shared offer code<input
+            type="password"
+            formControlName="sharedCode"
+            autocomplete="off"
+            maxlength="255"
+        /></label>
+        <label
+          >Apple redemption URL<input
+            type="password"
+            inputmode="url"
+            formControlName="sharedRedemptionUrl"
+            autocomplete="off"
+            maxlength="2048"
+        /></label>
+      </div>
+    }
+
+    <h3 class="spaced">Eligibility conditions</h3>
+    <p class="muted">
+      Optional marketing criteria based on information reported by the app. A blank field means no
+      minimum.
+    </p>
+    <div class="form-grid">
+      <label
+        >Minimum application launch count<input
+          type="number"
+          min="0"
+          step="1"
+          formControlName="minimumLaunchCount"
+      /></label>
+      <label
+        >Minimum collection count<input
+          type="number"
+          min="0"
+          step="1"
+          formControlName="minimumCollectionCount"
+      /></label>
+      <label
+        >Minimum days since installation<input
+          type="number"
+          min="0"
+          step="1"
+          formControlName="minimumDaysSinceInstallation"
+      /></label>
+    </div>
+  </fieldset>
+  @if (validation()) {
+    <p class="error" role="alert">{{ validation() }}</p>
+  }
+  <div class="actions spaced">
+    <button type="submit" [disabled]="busy()">
+      {{ busy() ? 'Saving…' : campaign() ? 'Save changes' : 'Create campaign' }}
+    </button>
+    <button type="button" class="secondary" [disabled]="busy()" (click)="cancel.emit()">
+      Cancel
+    </button>
+  </div>
+</form>

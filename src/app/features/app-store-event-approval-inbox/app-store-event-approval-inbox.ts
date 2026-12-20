@@ -93,9 +93,7 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
   }
 
   toggleAll(checked: boolean): void {
-    this.checkedIds.set(
-      new Set(checked ? this.requests().map((request) => request.id) : []),
-    );
+    this.checkedIds.set(new Set(checked ? this.requests().map((request) => request.id) : []));
   }
 
   deleteSelected(): void {
@@ -103,7 +101,7 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
     if (this.busy() || !ids.length) return;
     if (
       !window.confirm(
-        `Permanently delete the selected event requests from AppCore (${ids.length})? Any unused authorization linked only to the deleted requests will also be removed.`,
+        `Permanently delete the selected App Store change requests from AppCore (${ids.length})? Any unused authorization linked only to the deleted requests will also be removed.`,
       )
     )
       return;
@@ -130,7 +128,7 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
           this.requests.update((rows) => rows.filter((request) => !removed.has(request.id)));
           this.deleteMessage.set(
             deletedIds.length === ids.length
-              ? `Event requests deleted: ${deletedIds.length}.`
+              ? `App Store change requests deleted: ${deletedIds.length}.`
               : `Deleted ${deletedIds.length} of ${ids.length} selected requests. Reload any remaining requests to check their status.`,
           );
           this.load();
@@ -181,6 +179,7 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
 
   operation(tool: AppStoreEventApprovalSummary['tool']): string {
     return {
+      update_app_metadata: 'Update app metadata',
       create_app_event: 'Create event draft',
       update_app_event: 'Update event draft',
       upsert_app_event_localizations: 'Update event localizations',
@@ -213,15 +212,11 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
           this.requests.set(rows);
           this.checkedIds.update(
             (ids) =>
-              new Set(
-                rows
-                  .filter((request) => ids.has(request.id))
-                  .map((request) => request.id),
-              ),
+              new Set(rows.filter((request) => ids.has(request.id)).map((request) => request.id)),
           );
         },
         error: (error: unknown) =>
-          this.listError.set(this.message(error, 'Unable to load event requests.')),
+          this.listError.set(this.message(error, 'Unable to load App Store change requests.')),
       });
   }
 

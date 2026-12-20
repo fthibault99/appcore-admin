@@ -6,7 +6,11 @@ export function appStoreApprovalId(value: string | null | undefined): string | n
 
 export interface AppStoreEventApprovalSummary {
   id: string;
-  tool: 'create_app_event' | 'update_app_event' | 'upsert_app_event_localizations';
+  tool:
+    | 'create_app_event'
+    | 'update_app_event'
+    | 'upsert_app_event_localizations'
+    | 'update_app_metadata';
   appId: string;
   subject: string;
   clientId: string;

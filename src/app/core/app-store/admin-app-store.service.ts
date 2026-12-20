@@ -1,3 +1,6 @@
+import {
+  PromotionCampaign, PromotionCodePage, PromotionConfiguration, PromotionImportResult, PromotionStatistics,
+} from './app-store-promotion.models';
 import { AppStoreEventApprovalDetail, AppStoreEventApprovalSummary } from './app-store-event-approval.models';
 import { ReleaseNotesBatch, ReleaseNotesBatchSummary, ReleaseNotesProposal } from './app-store-approval.models';
 import { AppStoreCatalogApp, AppStoreCatalogVersion, AppStoreVersionLocalization } from './app-store-approval.models';
@@ -233,6 +236,59 @@ export class AdminAppStoreService {
 
   getApplications(): Observable<AppStoreApplication[]> {
     return this.http.get<AppStoreApplication[]>(this.applicationsUrl, { withCredentials: true });
+  }
+
+  getPromotionCampaigns(applicationId: string): Observable<PromotionCampaign[]> {
+    return this.http.get<PromotionCampaign[]>(this.promotionUrl(applicationId), { withCredentials: true });
+  }
+
+  getPromotionCampaign(applicationId: string, campaignId: string): Observable<PromotionCampaign> {
+    return this.http.get<PromotionCampaign>(this.promotionUrl(applicationId, campaignId), { withCredentials: true });
+  }
+
+  createPromotionCampaign(applicationId: string, request: PromotionConfiguration): Observable<PromotionCampaign> {
+    return this.withCsrf((headers) => this.http.post<PromotionCampaign>(
+      this.promotionUrl(applicationId), request, { headers, withCredentials: true },
+    ));
+  }
+
+  updatePromotionCampaign(applicationId: string, campaignId: string, request: PromotionConfiguration): Observable<PromotionCampaign> {
+    return this.withCsrf((headers) => this.http.put<PromotionCampaign>(
+      this.promotionUrl(applicationId, campaignId), request, { headers, withCredentials: true },
+    ));
+  }
+
+  setPromotionEnabled(applicationId: string, campaignId: string, enabled: boolean): Observable<PromotionCampaign> {
+    const action = enabled ? 'activate' : 'deactivate';
+    return this.withCsrf((headers) => this.http.post<PromotionCampaign>(
+      this.promotionUrl(applicationId, campaignId) + '/' + action, null, { headers, withCredentials: true },
+    ));
+  }
+
+  importPromotionCodes(applicationId: string, campaignId: string, file: File): Observable<PromotionImportResult> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.withCsrf((headers) => this.http.post<PromotionImportResult>(
+      this.promotionUrl(applicationId, campaignId) + '/codes/import', form, { headers, withCredentials: true },
+    ));
+  }
+
+  getPromotionStatistics(applicationId: string, campaignId: string): Observable<PromotionStatistics> {
+    return this.http.get<PromotionStatistics>(this.promotionUrl(applicationId, campaignId) + '/statistics', {
+      withCredentials: true,
+    });
+  }
+
+  getPromotionCodes(applicationId: string, campaignId: string, page: number, size: number): Observable<PromotionCodePage> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PromotionCodePage>(this.promotionUrl(applicationId, campaignId) + '/codes', {
+      params, withCredentials: true,
+    });
+  }
+
+  private promotionUrl(applicationId: string, campaignId?: string): string {
+    const base = this.applicationsUrl + '/' + encodeURIComponent(applicationId) + '/promotions';
+    return campaignId === undefined ? base : base + '/' + encodeURIComponent(campaignId);
   }
 
   getNotificationTypes(): Observable<string[]> {

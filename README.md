@@ -15,6 +15,30 @@ The page does not authorize new identities or approve Apple writes.
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.20.
 
+## App Store promotions
+
+Open **Promotions** on an application’s card under **App Store Applications**.
+The list and detail pages use the existing admin session and CSRF flow with
+`/api/admin/app-store/applications/{applicationId}/promotions`. Form times use the
+administrator’s browser time zone and are sent as UTC instants. Distribution end
+and Apple expiration are exclusive cutoffs. For an inclusive last day, enter
+midnight at the start of the following day.
+
+Creation saves a disabled campaign and then requests activation when selected.
+Editing also saves the configuration before requesting a status change. If the
+status call fails, the saved campaign remains available and the interface reports
+the activation or deactivation error.
+
+Select or drop the original Apple CSV. AppCore validates it and returns per-line
+reasons, import counts and duplicate counts. The browser releases the selected
+file after submitting. The code table uses the API’s masked, server-paginated
+records and filters the current page by assignment status. Campaign-wide filtering
+would require an optional status query parameter and a matching filtered
+`totalElements` on the existing codes endpoint.
+
+Customer gifts use the app’s declared premium flag and customer UUID as
+marketing signals. Apple handles redemption, pricing and premium access.
+
 ## Development server
 
 To start a local development server, run:
