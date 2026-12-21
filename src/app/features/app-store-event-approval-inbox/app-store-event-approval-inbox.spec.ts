@@ -108,6 +108,39 @@ describe('In-App Event approval links and inbox', () => {
     );
   });
 
+  it('displays and approves multilingual product labels', async () => {
+    const labels: AppStoreEventApprovalDetail = {
+      ...pending,
+      request: { ...pending.request, tool: 'upsert_in_app_product_localizations' },
+      arguments: {
+        appId: '6503181781',
+        kind: 'SUBSCRIPTION',
+        productId: 'monthly',
+        versionId: 'draft',
+        localizations: { 'fr-FR': { name: 'Premium', description: 'Toutes les fonctions' } },
+      },
+    };
+    service.listEventApprovalRequests.mockReturnValue(of([labels.request]));
+    service.getEventApprovalRequest.mockReturnValue(of(labels));
+    service.decideEventApprovalRequest.mockReturnValue(
+      of({ ...labels.request, status: 'APPROVED' }),
+    );
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(link, AppStoreConnectionsComponent);
+    const inbox = harness.routeNativeElement!.querySelector('app-store-event-approval-inbox')!;
+    expect(inbox.textContent).toContain('Update purchase or subscription labels');
+    expect(inbox.textContent).toContain('Toutes les fonctions');
+    const approve = Array.from(inbox.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Approve',
+    )!;
+    approve.click();
+    expect(service.decideEventApprovalRequest).toHaveBeenCalledExactlyOnceWith(
+      id,
+      'approve',
+      labels.planHash,
+    );
+  });
+
   it('preserves the request through the login guard without loading inbox data', async () => {
     auth.getCurrentUser.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
     const harness = await RouterTestingHarness.create();

@@ -180,6 +180,8 @@ export class AppStoreEventApprovalInboxComponent implements OnInit {
   operation(tool: AppStoreEventApprovalSummary['tool']): string {
     return {
       update_app_metadata: 'Update app metadata',
+      prepare_in_app_product_version: 'Prepare purchase or subscription version',
+      upsert_in_app_product_localizations: 'Update purchase or subscription labels',
       create_app_event: 'Create event draft',
       update_app_event: 'Update event draft',
       upsert_app_event_localizations: 'Update event localizations',
