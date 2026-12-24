@@ -103,6 +103,18 @@ describe('LoginComponent', () => {
     });
   });
 
+  it('returns to the directly addressable screenshot batch after signing in', () => {
+    const id = '00000000-0000-4000-8000-000000000011';
+    route.snapshot.queryParamMap = convertToParamMap({ appStoreScreenshotBatch: id });
+    enterValidCredentials();
+    component.submit();
+    loginResult.next();
+    loginResult.complete();
+    expect(router.navigate).toHaveBeenCalledWith(['/'], {
+      queryParams: { appStoreScreenshotBatch: id }, replaceUrl: true,
+    });
+  });
+
   it('shows the invalid credentials message for HTTP 401', () => {
     enterValidCredentials();
     component.submit();

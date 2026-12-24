@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { routes } from '../../app.routes';
 import { AdminAppStoreService } from '../../core/app-store/admin-app-store.service';
+import { ScreenshotBatch } from '../../core/app-store/app-store-screenshot.models';
 import { AppStoreEventApprovalDetail } from '../../core/app-store/app-store-event-approval.models';
 import { AdminAuthenticationService } from '../../core/authentication/admin-authentication.service';
 import { AppStoreConnectionsComponent } from '../app-store-connections/app-store-connections';
@@ -39,6 +40,9 @@ describe('In-App Event approval links and inbox', () => {
     getConnectApps: ReturnType<typeof vi.fn>;
     getReleaseNotesBatches: ReturnType<typeof vi.fn>;
     listEventApprovalRequests: ReturnType<typeof vi.fn>;
+    listScreenshotBatches: ReturnType<typeof vi.fn>;
+    getScreenshotBatch: ReturnType<typeof vi.fn>;
+    getConnectVersions: ReturnType<typeof vi.fn>;
     getEventApprovalRequest: ReturnType<typeof vi.fn>;
     decideEventApprovalRequest: ReturnType<typeof vi.fn>;
     deleteEventRequests: ReturnType<typeof vi.fn>;
@@ -50,6 +54,9 @@ describe('In-App Event approval links and inbox', () => {
       getConnections: vi.fn(() => of([])),
       getConnectApps: vi.fn(() => of([])),
       getReleaseNotesBatches: vi.fn(() => of([])),
+      listScreenshotBatches: vi.fn(() => of([])),
+      getScreenshotBatch: vi.fn(),
+      getConnectVersions: vi.fn(() => of([])),
       listEventApprovalRequests: vi.fn(() => of([pending.request])),
       getEventApprovalRequest: vi.fn(() => of(pending)),
       decideEventApprovalRequest: vi.fn(),
@@ -74,6 +81,35 @@ describe('In-App Event approval links and inbox', () => {
     expect(rendered).toContain('One Tap Away');
     expect(rendered).toContain('Brick Collector');
     expect(rendered).toContain('asc-client');
+  });
+
+  it('opens a screenshot review directly using the existing App Store approval entry point', async () => {
+    const screenshot: ScreenshotBatch = {
+      id, owner: 'screenshots-editor', manifestHash: 'a'.repeat(64), planHash: 'b'.repeat(64),
+      manifest: { appId: '123', versionId: 'screenshot-version', selections: [] },
+      snapshot: { locales: [], placements: [] },
+      progress: { items: [], expected: [], pending: null, error: null },
+      state: 'PENDING_APPROVAL', approvedBy: null, createdAt: '2026-12-23T12:00:00Z',
+      expiresAt: '2099-01-01T00:00:00Z', review: [], progression: {},
+    };
+    service.getScreenshotBatch.mockReturnValue(of(screenshot));
+    const harness = await RouterTestingHarness.create();
+    const screenshotLink = `/?appStoreScreenshotBatch=${id}`;
+    await harness.navigateByUrl(screenshotLink, AppStoreConnectionsComponent);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe(screenshotLink);
+    expect(service.getScreenshotBatch).toHaveBeenCalledExactlyOnceWith(id);
+    expect(harness.routeNativeElement!.querySelector('app-store-screenshot-approvals')?.textContent).toContain('screenshot-version');
+    expect(service.getEventApprovalRequest).not.toHaveBeenCalled();
+  });
+
+  it('preserves a screenshot batch link through the authentication guard', async () => {
+    auth.getCurrentUser.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(`/?appStoreScreenshotBatch=${id}`, LoginComponent);
+    expect(TestBed.inject(Router).url).toBe(`/login?appStoreScreenshotBatch=${id}`);
+    expect(service.listScreenshotBatches).not.toHaveBeenCalled();
   });
 
   it('displays and approves a metadata change request', async () => {

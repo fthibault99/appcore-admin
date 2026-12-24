@@ -1,0 +1,459 @@
+<section class="panel" aria-labelledby="screenshot-requests-title" [attr.aria-busy]="busy()">
+  <div class="section-heading">
+    <div>
+      <h2 id="screenshot-requests-title">Screenshot batches</h2>
+      <p class="muted">{{ pendingCount() }} awaiting approval</p>
+    </div>
+    <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">
+      {{ loading() ? 'Loading…' : 'Reload batches' }}
+    </button>
+  </div>
+  <p>
+    Review screenshot changes from Screenshots Editor and approve the entire batch before the editor
+    starts uploading.
+  </p>
+
+  <div class="screenshot-filters">
+    <div>
+      <label for="screenshot-search">Search batches</label>
+      <input
+        id="screenshot-search"
+        type="search"
+        placeholder="App, version, locale, device or batch ID"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+    </div>
+    <div>
+      <label for="screenshot-status">Status</label>
+      <select id="screenshot-status" [ngModel]="filter()" (ngModelChange)="filter.set($event)">
+        <option value="ALL">All statuses</option>
+        <option value="PENDING_APPROVAL">Awaiting approval</option>
+        <option value="APPROVED">Approved</option>
+        <option value="UNCERTAIN">Outcome uncertain</option>
+        <option value="COMPLETED">Completed</option>
+        <option value="FAILED">Failed</option>
+        <option value="CANCELLED">Cancelled</option>
+        <option value="EXPIRED">Expired</option>
+      </select>
+    </div>
+  </div>
+  @if (listError()) {
+    <p class="error" role="alert">{{ listError() }}</p>
+  }
+  @if (visibleBatches().length) {
+    <ul class="screenshot-batches">
+      @for (batch of visibleBatches(); track batch.id) {
+        <li>
+          <button
+            type="button"
+            class="secondary batch-choice"
+            (click)="open(batch.id)"
+            [disabled]="busy()"
+            [attr.aria-pressed]="selected()?.id === batch.id"
+          >
+            <span>
+              <strong>{{ appLabel(batch) }}</strong>
+              <span class="muted">Version {{ versionLabel(batch) }}</span>
+              <span class="muted">{{ batch.createdAt | date: 'medium' }} · {{ batch.owner }}</span>
+            </span>
+            <span class="batch-choice-summary">
+              <span
+                class="status-pill"
+                [class.warning-status]="
+                  ['UNCERTAIN', 'FAILED', 'EXPIRED'].includes(displayState(batch))
+                "
+              >
+                {{ statusLabel(displayState(batch)) }}
+              </span>
+              <span
+                >{{ batch.manifest.selections.length }} groups ·
+                {{ batch.progress.items.length }} screenshots</span
+              >
+              <span class="muted"
+                >{{ additionCount(batch) }} additions · {{ removalCount(batch) }} removals</span
+              >
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else if (!loading() && !listError()) {
+    <p>
+      {{
+        batches().length
+          ? 'No batches match the current filters.'
+          : 'Screenshot requests from Screenshots Editor will appear here.'
+      }}
+    </p>
+  }
+  @if (detailError()) {
+    <p class="error" role="alert">{{ detailError() }}</p>
+  }
+  @if (message()) {
+    <p class="success" role="status">{{ message() }}</p>
+  }
+
+  @if (selected(); as batch) {
+    <section class="batch" aria-label="Selected screenshot batch">
+      <div class="section-heading">
+        <div>
+          <h3>{{ appLabel(batch) }}</h3>
+          <p class="muted">Version {{ versionLabel(batch) }}</p>
+        </div>
+        <span
+          class="status-pill"
+          [class.warning-status]="['UNCERTAIN', 'FAILED', 'EXPIRED'].includes(displayState(batch))"
+        >
+          {{ statusLabel(displayState(batch)) }}
+        </span>
+      </div>
+      <dl class="batch-facts">
+        <div>
+          <dt>Apple app ID</dt>
+          <dd>
+            <code>{{ batch.manifest.appId }}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>Apple version ID</dt>
+          <dd>
+            <code>{{ batch.manifest.versionId }}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>Requested by</dt>
+          <dd>{{ batch.owner }}</dd>
+        </div>
+        <div>
+          <dt>Created</dt>
+          <dd>{{ batch.createdAt | date: 'medium' }}</dd>
+        </div>
+        <div>
+          <dt>Expires</dt>
+          <dd>{{ batch.expiresAt | date: 'medium' }}</dd>
+        </div>
+        @if (batch.approvedBy) {
+          <div>
+            <dt>Approved by</dt>
+            <dd>{{ batch.approvedBy }}</dd>
+          </div>
+        }
+        <div class="wide-fact">
+          <dt>Batch ID</dt>
+          <dd>
+            <code>{{ batch.id }}</code>
+          </dd>
+        </div>
+      </dl>
+
+      <div class="screenshot-stats" aria-label="Batch progress">
+        <div>
+          <strong>{{ batch.manifest.selections.length }}</strong
+          ><span>Locale/device groups</span>
+        </div>
+        <div>
+          <strong>{{ additionCount(batch) }}</strong
+          ><span>Placements to add</span>
+        </div>
+        <div>
+          <strong>{{ removalCount(batch) }}</strong
+          ><span>Placements to remove</span>
+        </div>
+        <div>
+          <strong>{{ readyCount(batch) }}/{{ batch.progress.items.length }}</strong
+          ><span>Images ready</span>
+        </div>
+        <div>
+          <strong>{{ placedCount(batch) }}/{{ batch.progress.items.length }}</strong
+          ><span>Placed and verified</span>
+        </div>
+      </div>
+      @if (batch.progress.items.length) {
+        <progress
+          aria-label="Screenshots placed and verified"
+          [value]="placedCount(batch)"
+          [max]="batch.progress.items.length"
+        ></progress>
+      }
+      @if (batch.progress.error) {
+        <p class="error" role="alert">Batch error: {{ batch.progress.error }}</p>
+      }
+      @if (batch.state === 'APPROVED' && displayState(batch) !== 'EXPIRED') {
+        <p role="status">
+          Screenshots Editor can reserve images, transfer them to Apple and apply the reviewed
+          placements. Progress updates automatically.
+        </p>
+      }
+      @if (displayState(batch) === 'EXPIRED') {
+        <p class="error" role="status">
+          The deadline has passed. A new proposal is required for further changes.
+        </p>
+      }
+      @if (batch.state === 'COMPLETED') {
+        <p class="success" role="status">
+          AppCore verified the final screenshot placements and their order.
+        </p>
+      }
+
+      <h4>Review by locale and device</h4>
+      <p class="muted">
+        Each group shows the existing screenshot placements and the exact proposed display order.
+        Image content is transferred directly to Apple; this review uses the approved manifest and
+        Apple placement identifiers.
+      </p>
+      @for (
+        group of groups();
+        track group.locale + ':' + group.placementGroup;
+        let index = $index
+      ) {
+        <details class="screenshot-group" [open]="index === 0">
+          <summary>
+            <span
+              ><strong>{{ group.locale }}</strong> · {{ group.placementGroup }}</span
+            >
+            <span class="group-counts">
+              {{ group.before.length }} → {{ group.desired.length }} screenshots · +{{
+                group.additionPositions.length
+              }}
+              / −{{ group.removals.length }}
+              @if (group.orderChange) {
+                · Order changes
+              }
+            </span>
+          </summary>
+          <div class="placement-columns">
+            <section aria-label="Existing screenshots">
+              <h5>Before</h5>
+              @if (group.original.length) {
+                <ol class="placement-list">
+                  @for (placement of group.original; track placement.id) {
+                    <li>
+                      <span class="position">{{ $index + 1 }}</span>
+                      <div class="placement-content">
+                        <span [class.error]="placement.removed">{{
+                          placement.removed ? 'Remove placement' : 'Retain placement'
+                        }}</span>
+                        <small
+                          >Apple asset <code>{{ placement.assetId }}</code></small
+                        >
+                        <small
+                          >Placement <code>{{ placement.id }}</code></small
+                        >
+                      </div>
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p class="muted">No existing screenshot placements.</p>
+              }
+            </section>
+            <section aria-label="Desired screenshot order">
+              <h5>After · desired order</h5>
+              @if (group.files.length) {
+                <ol class="placement-list">
+                  @for (file of group.files; track file.position) {
+                    <li>
+                      <span class="position">{{ file.position + 1 }}</span>
+                      <div class="placement-content">
+                        <strong>{{ file.fileName }}</strong>
+                        <span
+                          >{{ file.width }} × {{ file.height }} px ·
+                          {{ file.fileSize | number }} bytes · {{ file.mimeType }}</span
+                        >
+                        <span [class.success]="file.added">
+                          {{
+                            file.added
+                              ? file.assetId
+                                ? 'Add existing library asset'
+                                : 'Upload new image and add placement'
+                              : 'Reuse existing placement'
+                          }}
+                        </span>
+                        @if (file.assetId) {
+                          <small
+                            >Library asset <code>{{ file.assetId }}</code></small
+                          >
+                        }
+                        @if (file.item?.assetId && file.item?.assetId !== file.assetId) {
+                          <small
+                            >Reserved asset <code>{{ file.item?.assetId }}</code></small
+                          >
+                        }
+                        @if (file.item?.placementId) {
+                          <small
+                            >Resulting placement <code>{{ file.item?.placementId }}</code></small
+                          >
+                        }
+                        <span
+                          class="item-state"
+                          [class.error]="
+                            file.item?.state === 'FAILED' || file.item?.state === 'UNCERTAIN'
+                          "
+                          >{{ itemLabel(file.item) }}</span
+                        >
+                        @if (file.item?.error) {
+                          <small class="error">{{ file.item?.error }}</small>
+                        }
+                        <details class="file-digest">
+                          <summary>Declared SHA-256</summary>
+                          <code>{{ file.sha256 }}</code>
+                        </details>
+                      </div>
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p class="error">Remove all screenshot placements from this selected group.</p>
+              }
+            </section>
+          </div>
+        </details>
+      }
+
+      @if (batch.progress.pending; as pending) {
+        <section class="uncertain-review" aria-label="Pending Apple mutation">
+          <h4>
+            {{
+              batch.state === 'CANCELLED' ? 'Abandoned Apple mutation' : 'Uncertain Apple mutation'
+            }}
+          </h4>
+          <dl class="batch-facts">
+            <div>
+              <dt>Operation</dt>
+              <dd>{{ pending.operation }}</dd>
+            </div>
+            <div>
+              <dt>Locale</dt>
+              <dd>{{ batch.manifest.selections[pending.selection].locale }}</dd>
+            </div>
+            <div class="wide-fact">
+              <dt>Device group</dt>
+              <dd>{{ batch.manifest.selections[pending.selection].placementGroup }}</dd>
+            </div>
+            @if (pending.target) {
+              <div class="wide-fact">
+                <dt>Target</dt>
+                <dd>
+                  <code>{{ pending.target }}</code>
+                </dd>
+              </div>
+            }
+            @if (pending.order.length) {
+              <div class="wide-fact">
+                <dt>Requested order</dt>
+                <dd>
+                  <code>{{ pending.order.join(' · ') }}</code>
+                </dd>
+              </div>
+            }
+          </dl>
+          @if (batch.state === 'UNCERTAIN') {
+            <p>
+              Compare the current Apple snapshot with the last expected placements before deciding
+              whether to abandon the batch.
+            </p>
+            <button
+              type="button"
+              class="secondary"
+              (click)="reviewReconciliation()"
+              [disabled]="busy()"
+            >
+              Read current Apple placements
+            </button>
+          }
+        </section>
+      }
+      @if (reconciliation(); as review) {
+        <section class="uncertain-review" aria-label="Reconciliation review">
+          <h4>Reconciliation snapshot</h4>
+          <div class="placement-columns">
+            <section>
+              <h5>Last expected placements</h5>
+              @for (placement of batch.progress.expected; track placement.id) {
+                <div class="snapshot-placement">
+                  <strong>{{ placement.locale }} · {{ placement.group }}</strong>
+                  <span>{{ placement.type }}</span>
+                  <small
+                    >Asset <code>{{ placement.assetId }}</code></small
+                  >
+                  <small
+                    >Placement <code>{{ placement.id }}</code></small
+                  >
+                </div>
+              } @empty {
+                <p class="muted">No expected placements.</p>
+              }
+            </section>
+            <section>
+              <h5>Observed at Apple</h5>
+              @for (placement of review.observed.placements; track placement.id) {
+                <div class="snapshot-placement">
+                  <strong>{{ placement.locale }} · {{ placement.group }}</strong>
+                  <span>{{ placement.type }}</span>
+                  <small
+                    >Asset <code>{{ placement.assetId }}</code></small
+                  >
+                  <small
+                    >Placement <code>{{ placement.id }}</code></small
+                  >
+                </div>
+              } @empty {
+                <p class="muted">No observed placements.</p>
+              }
+            </section>
+          </div>
+          <p class="muted">
+            Abandoning stops this batch and preserves the operation record. Changes already made at
+            Apple will remain.
+          </p>
+          <button type="button" class="delete" (click)="abandon()" [disabled]="!canAbandon()">
+            Abandon uncertain batch
+          </button>
+        </section>
+      }
+
+      <details class="technical-details">
+        <summary>Approval hashes and original placement snapshot</summary>
+        <dl class="batch-facts">
+          <div class="wide-fact">
+            <dt>Manifest SHA-256</dt>
+            <dd>
+              <code>{{ batch.manifestHash }}</code>
+            </dd>
+          </div>
+          <div class="wide-fact">
+            <dt>Reviewed plan SHA-256</dt>
+            <dd>
+              <code>{{ batch.planHash }}</code>
+            </dd>
+          </div>
+        </dl>
+        @for (placement of batch.snapshot.placements; track placement.id) {
+          <div class="snapshot-placement">
+            <strong>{{ placement.locale }} · {{ placement.group }}</strong>
+            <span>{{ placement.type }}</span>
+            <small
+              >Asset <code>{{ placement.assetId }}</code> · Placement
+              <code>{{ placement.id }}</code></small
+            >
+          </div>
+        } @empty {
+          <p class="muted">No original placements in the selected localizations.</p>
+        }
+      </details>
+      @if (batch.state === 'PENDING_APPROVAL') {
+        <div class="actions">
+          <button type="button" (click)="approve()" [disabled]="!canApprove()">
+            Approve entire screenshot batch
+          </button>
+          @if (decisionBlocked()) {
+            <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">
+              Reload for review
+            </button>
+          }
+        </div>
+      }
+    </section>
+  }
+</section>

@@ -1,3 +1,4 @@
+import { AppStoreScreenshotApprovalsComponent } from '../app-store-screenshot-approvals/app-store-screenshot-approvals';
 import { AppStoreEventApprovalInboxComponent } from '../app-store-event-approval-inbox/app-store-event-approval-inbox';
 import { AppStoreAssetApprovalsComponent } from '../app-store-asset-approvals/app-store-asset-approvals';
 import { AppStoreApprovalsComponent } from '../app-store-approvals/app-store-approvals';
@@ -30,6 +31,7 @@ import { AdminHeaderComponent } from '../../shared/admin-header/admin-header';
     AppStoreApprovalsComponent,
     AppStoreAssetApprovalsComponent,
     AppStoreEventApprovalInboxComponent,
+    AppStoreScreenshotApprovalsComponent,
   ],
   templateUrl: './app-store-connections.html',
   styleUrl: './app-store-connections.scss',

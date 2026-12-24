@@ -1,6 +1,7 @@
 import {
   PromotionCampaign, PromotionCodePage, PromotionConfiguration, PromotionImportResult, PromotionStatistics,
 } from './app-store-promotion.models';
+import { ScreenshotBatch, ScreenshotReconciliationReview } from './app-store-screenshot.models';
 import { AppStoreEventApprovalDetail, AppStoreEventApprovalSummary } from './app-store-event-approval.models';
 import { ReleaseNotesBatch, ReleaseNotesBatchSummary, ReleaseNotesProposal } from './app-store-approval.models';
 import { AppStoreCatalogApp, AppStoreCatalogVersion, AppStoreVersionLocalization } from './app-store-approval.models';
@@ -64,6 +65,7 @@ export class AdminAppStoreService {
   private readonly applicationsUrl = `${environment.apiBaseUrl}/api/admin/app-store/applications`;
   private readonly notificationTypesUrl = `${this.notificationsUrl}/filter-options/types`;
   private readonly eventApprovalUrl = `${environment.apiBaseUrl}/api/admin/app-store-connect/approval-requests`;
+  private readonly screenshotApprovalUrl = `${environment.apiBaseUrl}/api/admin/app-store-connect/screenshots`;
   private readonly csrfUrl = `${environment.apiBaseUrl}/api/admin/auth/csrf`;
 
   previewReleaseNotes(request: AppStoreNotesRequest): Observable<AppStoreApprovalPreview> {
@@ -149,6 +151,36 @@ export class AdminAppStoreService {
   }
   refreshReleaseNotesBatch(id: string): Observable<ReleaseNotesBatch> {
     return this.withCsrf(headers => this.http.post<ReleaseNotesBatch>(`${environment.apiBaseUrl}/api/admin/app-store-connect/release-notes/${encodeURIComponent(id)}/refresh`, null, { headers, withCredentials: true }));
+  }
+
+  listScreenshotBatches(): Observable<ScreenshotBatch[]> {
+    return this.http.get<ScreenshotBatch[]>(this.screenshotApprovalUrl, { withCredentials: true });
+  }
+
+  getScreenshotBatch(id: string): Observable<ScreenshotBatch> {
+    return this.http.get<ScreenshotBatch>(
+      `${this.screenshotApprovalUrl}/${encodeURIComponent(id)}`, { withCredentials: true },
+    );
+  }
+
+  approveScreenshotBatch(id: string, expectedPlanHash: string): Observable<ScreenshotBatch> {
+    return this.withCsrf((headers) => this.http.post<ScreenshotBatch>(
+      `${this.screenshotApprovalUrl}/${encodeURIComponent(id)}/approve`,
+      { expectedPlanHash }, { headers, withCredentials: true },
+    ));
+  }
+
+  getScreenshotReconciliation(id: string): Observable<ScreenshotReconciliationReview> {
+    return this.http.get<ScreenshotReconciliationReview>(
+      `${this.screenshotApprovalUrl}/${encodeURIComponent(id)}/reconciliation`, { withCredentials: true },
+    );
+  }
+
+  abandonScreenshotBatch(id: string, expectedObservedHash: string): Observable<ScreenshotBatch> {
+    return this.withCsrf((headers) => this.http.post<ScreenshotBatch>(
+      `${this.screenshotApprovalUrl}/${encodeURIComponent(id)}/abandon`,
+      { expectedObservedHash }, { headers, withCredentials: true },
+    ));
   }
 
   listEventApprovalRequests(): Observable<AppStoreEventApprovalSummary[]> {

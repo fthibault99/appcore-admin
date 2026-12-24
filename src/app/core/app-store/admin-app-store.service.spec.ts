@@ -162,6 +162,45 @@ describe('AdminAppStoreService', () => {
     expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('token'); request.flush({});
   });
 
+  it('reads screenshot batches and sends only the reviewed hash for each privileged decision', () => {
+    const root = `${environment.apiBaseUrl}/api/admin`;
+    const base = `${root}/app-store-connect/screenshots`;
+    service.listScreenshotBatches().subscribe();
+    const list = http.expectOne(base);
+    expect(list.request.method).toBe('GET');
+    expect(list.request.withCredentials).toBe(true);
+    list.flush([]);
+
+    service.getScreenshotBatch('batch/id').subscribe();
+    const detail = http.expectOne(`${base}/batch%2Fid`);
+    expect(detail.request.withCredentials).toBe(true);
+    detail.flush({});
+
+    service.approveScreenshotBatch('batch/id', 'reviewed-plan').subscribe();
+    http.expectOne(`${root}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'approval-token' } });
+    const approval = http.expectOne(`${base}/batch%2Fid/approve`);
+    expect(approval.request.method).toBe('POST');
+    expect(approval.request.body).toEqual({ expectedPlanHash: 'reviewed-plan' });
+    expect(approval.request.headers.get('X-XSRF-TOKEN')).toBe('approval-token');
+    expect(approval.request.withCredentials).toBe(true);
+    approval.flush({});
+
+    service.getScreenshotReconciliation('batch/id').subscribe();
+    const reconciliation = http.expectOne(`${base}/batch%2Fid/reconciliation`);
+    expect(reconciliation.request.method).toBe('GET');
+    expect(reconciliation.request.withCredentials).toBe(true);
+    reconciliation.flush({});
+
+    service.abandonScreenshotBatch('batch/id', 'observed-snapshot').subscribe();
+    http.expectOne(`${root}/auth/csrf`).flush('', { headers: { 'X-XSRF-TOKEN': 'abandon-token' } });
+    const abandon = http.expectOne(`${base}/batch%2Fid/abandon`);
+    expect(abandon.request.method).toBe('POST');
+    expect(abandon.request.body).toEqual({ expectedObservedHash: 'observed-snapshot' });
+    expect(abandon.request.headers.get('X-XSRF-TOKEN')).toBe('abandon-token');
+    expect(abandon.request.withCredentials).toBe(true);
+    abandon.flush({});
+  });
+
   it('revokes the selected connections with the admin session and CSRF token', () => {
     const root = `${environment.apiBaseUrl}/api/admin`;
     const subjects = ['first', 'second'];

@@ -15,6 +15,22 @@ The page does not authorize new identities or approve Apple writes.
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.20.
 
+## App Store screenshot batches
+
+Open **App Store Connect** and find **Screenshot batches**. An administrator can also open
+`/?appStoreScreenshotBatch={batchId}` directly, including after signing in. The batch ID
+is the UUID returned by AppCore to Screenshots Editor.
+
+Review additions, removals, retained placements and desired screenshot order by locale
+and device group. The approval is bound to the exact plan hash and uses the existing
+administrator session and CSRF-protected endpoints under
+`/api/admin/app-store-connect/screenshots`.
+
+Screenshots Editor continues the upload and placement workflow after approval. The
+administrative page displays metadata and item progress, and can review the current
+Apple snapshot and abandon an uncertain placement operation with its exact observed
+hash. The feature requires screenshot administration to be enabled in AppCore.
+
 ## App Store promotions
 
 Open **Promotions** on an application’s card under **App Store Applications**.

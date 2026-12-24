@@ -4,6 +4,7 @@ import { MealAgainComponent } from './features/mealagain/mealagain';
 import { MealAgainDetailComponent } from './features/mealagain-detail/mealagain-detail';
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
+import { APP_STORE_SCREENSHOT_BATCH_PARAM } from './core/app-store/app-store-screenshot.models';
 import { APP_STORE_APPROVAL_PARAM, appStoreApprovalId } from './core/app-store/app-store-event-approval.models';
 import { DashboardComponent } from './features/dashboard/dashboard';
 import { LoginComponent } from './features/login/login';
@@ -153,9 +154,11 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     component: AppStoreConnectionsComponent,
-    canMatch: [() => !!appStoreApprovalId(
-      inject(Router).currentNavigation()?.extractedUrl.queryParamMap.get(APP_STORE_APPROVAL_PARAM),
-    )],
+    canMatch: [() => {
+      const params = inject(Router).currentNavigation()?.extractedUrl.queryParamMap;
+      return !!(appStoreApprovalId(params?.get(APP_STORE_APPROVAL_PARAM)) ||
+        appStoreApprovalId(params?.get(APP_STORE_SCREENSHOT_BATCH_PARAM)));
+    }],
     canActivate: [adminAuthGuard],
   },
   { path: '', pathMatch: 'full', redirectTo: 'login' },

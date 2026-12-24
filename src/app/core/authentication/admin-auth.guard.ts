@@ -6,6 +6,7 @@ import {
   APP_STORE_APPROVAL_PARAM,
   appStoreApprovalId,
 } from '../app-store/app-store-event-approval.models';
+import { APP_STORE_SCREENSHOT_BATCH_PARAM } from '../app-store/app-store-screenshot.models';
 import { AdminAuthenticationService } from './admin-authentication.service';
 
 export const adminAuthGuard: CanActivateFn = (route) => {
@@ -17,11 +18,15 @@ export const adminAuthGuard: CanActivateFn = (route) => {
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
         const approval = appStoreApprovalId(route?.queryParamMap?.get(APP_STORE_APPROVAL_PARAM));
+        const screenshot = appStoreApprovalId(route?.queryParamMap?.get(APP_STORE_SCREENSHOT_BATCH_PARAM));
         return of(
-          approval
+          approval || screenshot
             ? new RedirectCommand(
                 router.createUrlTree(['/login'], {
-                  queryParams: { [APP_STORE_APPROVAL_PARAM]: approval },
+                  queryParams: {
+                    ...(approval ? { [APP_STORE_APPROVAL_PARAM]: approval } : {}),
+                    ...(screenshot ? { [APP_STORE_SCREENSHOT_BATCH_PARAM]: screenshot } : {}),
+                  },
                 }),
                 { skipLocationChange: true },
               )
