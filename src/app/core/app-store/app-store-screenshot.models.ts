@@ -82,6 +82,8 @@ export interface ScreenshotBatch {
   manifest: {
     appId: string;
     versionId: string;
+    customProductPageId?: string;
+    customProductPageName?: string;
     selections: ScreenshotSelection[];
   };
   snapshot: ScreenshotSnapshot;

@@ -21,7 +21,8 @@ Open **App Store Connect** and find **Screenshot batches**. An administrator can
 `/?appStoreScreenshotBatch={batchId}` directly, including after signing in. The batch ID
 is the UUID returned by AppCore to Screenshots Editor.
 
-Review additions, removals, retained placements and desired screenshot order by locale
+For a custom product page batch, the review identifies the page by name and Apple
+resource ID, in addition to its exact version. Review additions, removals, retained placements and desired screenshot order by locale
 and device group. The approval is bound to the exact plan hash and uses the existing
 administrator session and CSRF-protected endpoints under
 `/api/admin/app-store-connect/screenshots`.

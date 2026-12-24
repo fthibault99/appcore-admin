@@ -149,6 +149,28 @@ describe('AppStoreScreenshotApprovalsComponent', () => {
     expect(service.getScreenshotBatch).toHaveBeenCalledWith(batch.id);
   });
 
+  it('identifies a custom product page as the approval target', async () => {
+    const cpp = {
+      ...batch,
+      manifest: {
+        ...batch.manifest,
+        versionId: 'cpp-version',
+        customProductPageId: 'cpp-id',
+        customProductPageName: 'test',
+      },
+    };
+    service.getScreenshotBatch.mockReturnValue(of(cpp));
+    await component.open(batch.id);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Custom product page');
+    expect(fixture.nativeElement.textContent).toContain('cpp-id');
+    expect(fixture.nativeElement.textContent).toContain('cpp-version');
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await component.approve();
+    expect(confirmation).toHaveBeenCalledWith(expect.stringContaining('custom product page test'));
+    expect(service.approveScreenshotBatch).not.toHaveBeenCalled();
+  });
+
   it('approves once with the exact hash from the selected detail after confirmation', async () => {
     const reviewed = { ...batch, planHash: 'd'.repeat(64) };
     service.getScreenshotBatch.mockReturnValue(of(reviewed));

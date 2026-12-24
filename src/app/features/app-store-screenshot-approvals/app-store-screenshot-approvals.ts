@@ -218,7 +218,7 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
       if (!this.destroyRef.destroyed) {
         this.selected.set(batch);
         this.updateList(batch);
-        this.loadVersions(batch.manifest.appId);
+        if (!batch.manifest.customProductPageId) this.loadVersions(batch.manifest.appId);
         this.decisionBlocked.set(false);
       }
     } catch (error) {
@@ -234,9 +234,12 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
     const batch = this.selected();
     if (!batch || !this.canApprove()) return;
     const removals = this.removalCount(batch);
+    const target = batch.manifest.customProductPageId
+      ? `custom product page ${batch.manifest.customProductPageName || batch.manifest.customProductPageId}`
+      : `app version ${batch.manifest.versionId}`;
     if (
       !window.confirm(
-        `Approve this entire screenshot batch for ${batch.manifest.appId} (${batch.manifest.selections.length} locale/device groups, ${removals} screenshot placements to remove)? Screenshots Editor will continue the upload and placement workflow.`,
+        `Approve this entire screenshot batch for ${batch.manifest.appId}, ${target} (${batch.manifest.selections.length} locale/device groups, ${removals} screenshot placements to remove)? Screenshots Editor will continue the upload and placement workflow.`,
       )
     )
       return;
@@ -352,6 +355,9 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
   }
 
   versionLabel(batch: ScreenshotBatch): string {
+    if (batch.manifest.customProductPageId) {
+      return `Custom product page · ${batch.manifest.customProductPageName || batch.manifest.customProductPageId}`;
+    }
     const version = this.versions()
       .get(batch.manifest.appId)
       ?.find((row) => row.id === batch.manifest.versionId);

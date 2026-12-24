@@ -116,11 +116,28 @@
           </dd>
         </div>
         <div>
-          <dt>Apple version ID</dt>
+          <dt>
+            {{
+              batch.manifest.customProductPageId
+                ? 'Custom product page version ID'
+                : 'Apple version ID'
+            }}
+          </dt>
           <dd>
             <code>{{ batch.manifest.versionId }}</code>
           </dd>
         </div>
+        @if (batch.manifest.customProductPageId) {
+          <div>
+            <dt>Custom product page</dt>
+            <dd>
+              {{ batch.manifest.customProductPageName || batch.manifest.customProductPageId }}
+            </dd>
+            <dd>
+              <code>{{ batch.manifest.customProductPageId }}</code>
+            </dd>
+          </div>
+        }
         <div>
           <dt>Requested by</dt>
           <dd>{{ batch.owner }}</dd>
