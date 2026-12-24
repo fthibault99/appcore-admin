@@ -151,6 +151,36 @@ describe('AppStoreScreenshotApprovalsComponent', () => {
     expect(service.getScreenshotBatch).toHaveBeenCalledWith(batch.id);
   });
 
+  it('shows the original positions and upload status for sparse replacements', async () => {
+    const retained = { ...old, id: 'retained-placement', assetId: 'retained-asset' };
+    const partial: ScreenshotBatch = {
+      ...batch,
+      manifest: {
+        ...batch.manifest,
+        selections: [{ ...batch.manifest.selections[0], replacementPositions: [1] }],
+      },
+      review: [{
+        ...batch.review[0],
+        before: [retained, old],
+        additionPositions: [1],
+        replacementPositions: [1],
+        orderChange: false,
+      }],
+    };
+    service.getScreenshotBatch.mockReturnValue(of(partial));
+    await component.open(batch.id);
+    fixture.detectChanges();
+
+    const group = component.groups()[0];
+    expect(group.original.map((placement) => placement.removed)).toEqual([false, true]);
+    expect(group.files[0]).toMatchObject({
+      position: 1,
+      added: true,
+      item: { id: 'item-id', position: 0 },
+    });
+    expect(fixture.nativeElement.textContent).toContain('1 of 2 positions replaced');
+  });
+
   it('archives and restores completed batches while keeping active and uncertain ones visible', async () => {
     const finished: ScreenshotBatch = { ...batch, id: 'finished', state: 'COMPLETED' };
     const unresolved: ScreenshotBatch = { ...uncertain, id: 'unresolved' };

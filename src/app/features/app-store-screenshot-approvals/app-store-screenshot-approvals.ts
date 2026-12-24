@@ -110,12 +110,15 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
           ...placement,
           removed: removals.has(placement.id),
         })),
-        files: review.desired.map((file, position) => ({
-          ...file,
-          position,
-          added: additions.has(position),
-          item: items.get(this.itemKey(selectionIndex, position)),
-        })),
+        files: review.desired.map((file, index) => {
+          const position = review.replacementPositions?.[index] ?? index;
+          return {
+            ...file,
+            position,
+            added: additions.has(position),
+            item: items.get(this.itemKey(selectionIndex, index)),
+          };
+        }).sort((first, second) => first.position - second.position),
       };
     });
   });

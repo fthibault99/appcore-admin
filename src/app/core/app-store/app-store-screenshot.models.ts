@@ -30,6 +30,7 @@ export interface ScreenshotSelection {
   locale: string;
   placementGroup: string;
   files: ScreenshotFile[];
+  replacementPositions?: number[];
 }
 
 export interface ScreenshotPlacement {
@@ -53,6 +54,7 @@ export interface ScreenshotReview {
   removals: ScreenshotPlacement[];
   additionPositions: number[];
   orderChange: boolean;
+  replacementPositions?: number[];
 }
 
 export interface ScreenshotItem {

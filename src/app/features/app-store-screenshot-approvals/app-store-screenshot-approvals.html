@@ -279,10 +279,12 @@
               ><strong>{{ group.locale }}</strong> · {{ group.placementGroup }}</span
             >
             <span class="group-counts">
-              {{ group.before.length }} → {{ group.desired.length }} screenshots · +{{
-                group.additionPositions.length
-              }}
-              / −{{ group.removals.length }}
+              @if (group.replacementPositions) {
+                {{ group.additionPositions.length }} of {{ group.before.length }} positions replaced
+              } @else {
+                {{ group.before.length }} → {{ group.desired.length }} screenshots ·
+                +{{ group.additionPositions.length }} / −{{ group.removals.length }}
+              }
               @if (group.orderChange) {
                 · Order changes
               }
@@ -315,7 +317,7 @@
               }
             </section>
             <section aria-label="Desired screenshot order">
-              <h5>After · desired order</h5>
+              <h5>{{ group.replacementPositions ? 'Selected positions' : 'After · desired order' }}</h5>
               @if (group.files.length) {
                 <ol class="placement-list">
                   @for (file of group.files; track file.position) {
