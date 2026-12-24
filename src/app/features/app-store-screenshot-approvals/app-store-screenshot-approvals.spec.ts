@@ -98,6 +98,7 @@ describe('AppStoreScreenshotApprovalsComponent', () => {
   let service: {
     listScreenshotBatches: ReturnType<typeof vi.fn>;
     getScreenshotBatch: ReturnType<typeof vi.fn>;
+    setScreenshotBatchesArchived: ReturnType<typeof vi.fn>;
     approveScreenshotBatch: ReturnType<typeof vi.fn>;
     getScreenshotReconciliation: ReturnType<typeof vi.fn>;
     abandonScreenshotBatch: ReturnType<typeof vi.fn>;
@@ -109,6 +110,7 @@ describe('AppStoreScreenshotApprovalsComponent', () => {
     service = {
       listScreenshotBatches: vi.fn(() => of([batch])),
       getScreenshotBatch: vi.fn(() => of(batch)),
+      setScreenshotBatchesArchived: vi.fn(),
       approveScreenshotBatch: vi.fn(),
       getScreenshotReconciliation: vi.fn(() => of(reconciliation)),
       abandonScreenshotBatch: vi.fn(),
@@ -147,6 +149,42 @@ describe('AppStoreScreenshotApprovalsComponent', () => {
     expect(page.textContent).toContain('Order changes');
     expect(component.canApprove()).toBe(true);
     expect(service.getScreenshotBatch).toHaveBeenCalledWith(batch.id);
+  });
+
+  it('archives and restores completed batches while keeping active and uncertain ones visible', async () => {
+    const finished: ScreenshotBatch = { ...batch, id: 'finished', state: 'COMPLETED' };
+    const unresolved: ScreenshotBatch = { ...uncertain, id: 'unresolved' };
+    let marked = false;
+    service.listScreenshotBatches.mockImplementation((archived: boolean) =>
+      of(
+        archived
+          ? marked
+            ? [{ ...finished, archived: true }]
+            : []
+          : [batch, unresolved, ...(marked ? [] : [finished])],
+      ),
+    );
+    service.setScreenshotBatchesArchived.mockImplementation((ids: string[], archived: boolean) => {
+      marked = archived;
+      return of({ batchIds: ids });
+    });
+    await component.reload();
+    component.toggleAll(true);
+    expect(component.checkedVisibleIds()).toEqual(['finished']);
+    await component.archiveSelection();
+    expect(service.setScreenshotBatchesArchived).toHaveBeenCalledWith(['finished'], true);
+    expect(component.visibleBatches().map((row) => row.id)).toEqual([batch.id, 'unresolved']);
+    await component.changeArchiveFilter(true);
+    expect(component.visibleBatches().map((row) => row.id)).toEqual(['finished']);
+    component.toggleAll(true);
+    await component.archiveSelection();
+    expect(service.setScreenshotBatchesArchived).toHaveBeenLastCalledWith(['finished'], false);
+    await component.changeArchiveFilter(false);
+    expect(component.visibleBatches().map((row) => row.id)).toEqual([
+      batch.id,
+      'unresolved',
+      'finished',
+    ]);
   });
 
   it('identifies a custom product page as the approval target', async () => {

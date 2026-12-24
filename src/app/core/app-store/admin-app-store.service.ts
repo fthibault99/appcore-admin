@@ -153,8 +153,17 @@ export class AdminAppStoreService {
     return this.withCsrf(headers => this.http.post<ReleaseNotesBatch>(`${environment.apiBaseUrl}/api/admin/app-store-connect/release-notes/${encodeURIComponent(id)}/refresh`, null, { headers, withCredentials: true }));
   }
 
-  listScreenshotBatches(): Observable<ScreenshotBatch[]> {
-    return this.http.get<ScreenshotBatch[]>(this.screenshotApprovalUrl, { withCredentials: true });
+  listScreenshotBatches(archived = false): Observable<ScreenshotBatch[]> {
+    return this.http.get<ScreenshotBatch[]>(this.screenshotApprovalUrl, {
+      withCredentials: true,
+      ...(archived ? { params: { archived: 'true' } } : {}),
+    });
+  }
+
+  setScreenshotBatchesArchived(ids: string[], archived: boolean): Observable<{ batchIds: string[] }> {
+    return this.withCsrf((headers) => this.http.post<{ batchIds: string[] }>(
+      `${this.screenshotApprovalUrl}/archive`, { ids, archived }, { headers, withCredentials: true },
+    ));
   }
 
   getScreenshotBatch(id: string): Observable<ScreenshotBatch> {

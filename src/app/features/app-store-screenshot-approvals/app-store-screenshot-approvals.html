@@ -38,13 +38,60 @@
       </select>
     </div>
   </div>
+  <div class="actions request-actions">
+    <label class="selection">
+      <input
+        #archivedFilter
+        type="checkbox"
+        [checked]="archived()"
+        [disabled]="busy()"
+        (change)="changeArchiveFilter(archivedFilter.checked)"
+      />
+      Archived
+    </label>
+    @if (eligibleBatches().length) {
+      <label class="selection">
+        <input
+          #selectAll
+          type="checkbox"
+          [disabled]="busy()"
+          [checked]="checkedVisibleIds().length === eligibleBatches().length"
+          [indeterminate]="
+            checkedVisibleIds().length > 0 && checkedVisibleIds().length < eligibleBatches().length
+          "
+          (change)="toggleAll(selectAll.checked)"
+        />
+        Select all eligible batches
+      </label>
+      <button
+        type="button"
+        class="secondary"
+        [disabled]="busy() || !checkedVisibleIds().length"
+        (click)="archiveSelection()"
+      >
+        {{ archived() ? 'Restore selected' : 'Archive selected' }} ({{
+          checkedVisibleIds().length
+        }})
+      </button>
+    }
+  </div>
   @if (listError()) {
     <p class="error" role="alert">{{ listError() }}</p>
   }
   @if (visibleBatches().length) {
     <ul class="screenshot-batches">
       @for (batch of visibleBatches(); track batch.id) {
-        <li>
+        <li class="screenshot-batch-row">
+          @if (archived() || canArchive(batch)) {
+            <input
+              #checkbox
+              type="checkbox"
+              [checked]="checkedIds().has(batch.id)"
+              [disabled]="busy()"
+              [attr.aria-label]="'Select screenshot batch ' + batch.id"
+              (change)="toggleBatch(batch.id, checkbox.checked)"
+            />
+          }
           <button
             type="button"
             class="secondary batch-choice"
@@ -83,7 +130,9 @@
       {{
         batches().length
           ? 'No batches match the current filters.'
-          : 'Screenshot requests from Screenshots Editor will appear here.'
+          : archived()
+            ? 'No archived batches.'
+            : 'Screenshot requests from Screenshots Editor will appear here.'
       }}
     </p>
   }

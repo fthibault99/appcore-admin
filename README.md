@@ -23,7 +23,9 @@ is the UUID returned by AppCore to Screenshots Editor.
 
 For a custom product page batch, the review identifies the page by name and Apple
 resource ID, in addition to its exact version. Review additions, removals, retained placements and desired screenshot order by locale
-and device group. The approval is bound to the exact plan hash and uses the existing
+and device group. Select finished batches to archive them and use the **Archived**
+filter to find or restore them. Active batches and batches with a pending placement
+mutation stay in the regular list. The approval is bound to the exact plan hash and uses the existing
 administrator session and CSRF-protected endpoints under
 `/api/admin/app-store-connect/screenshots`.
 

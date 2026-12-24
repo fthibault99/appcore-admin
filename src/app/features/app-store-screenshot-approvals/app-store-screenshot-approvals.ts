@@ -53,6 +53,8 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
   readonly message = signal('');
   readonly decisionBlocked = signal(false);
   readonly filter = signal('ALL');
+  readonly archived = signal(false);
+  readonly checkedIds = signal(new Set<string>());
   readonly search = signal('');
   private readonly now = signal(Date.now());
   readonly busy = computed(() => this.loading() || this.working());
@@ -62,6 +64,7 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
     return this.batches().filter((batch) => {
       const status = this.displayState(batch);
       return (
+        !!batch.archived === this.archived() &&
         (filter === 'ALL' || filter === status) &&
         [
           batch.id,
@@ -77,6 +80,14 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
       );
     });
   });
+  readonly eligibleBatches = computed(() =>
+    this.visibleBatches().filter((batch) => this.archived() || this.canArchive(batch)),
+  );
+  readonly checkedVisibleIds = computed(() =>
+    this.eligibleBatches()
+      .filter((batch) => this.checkedIds().has(batch.id))
+      .map((batch) => batch.id),
+  );
   readonly pendingCount = computed(
     () => this.batches().filter((batch) => this.displayState(batch) === 'PENDING_APPROVAL').length,
   );
@@ -170,7 +181,9 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
     this.listError.set('');
     try {
       const batches = await firstValueFrom(
-        this.service.listScreenshotBatches().pipe(takeUntilDestroyed(this.destroyRef)),
+        this.service
+          .listScreenshotBatches(this.archived())
+          .pipe(takeUntilDestroyed(this.destroyRef)),
       );
       if (this.destroyRef.destroyed) return;
       this.batches.set(batches);
@@ -200,6 +213,69 @@ export class AppStoreScreenshotApprovalsComponent implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  canArchive(batch: ScreenshotBatch): boolean {
+    return ['COMPLETED', 'FAILED', 'CANCELLED'].includes(batch.state) && !batch.progress.pending;
+  }
+
+  async changeArchiveFilter(archived: boolean): Promise<void> {
+    if (this.busy() || archived === this.archived()) return;
+    this.archived.set(archived);
+    this.filter.set('ALL');
+    this.checkedIds.set(new Set());
+    this.selected.set(null);
+    this.reconciliation.set(null);
+    this.batches.set([]);
+    this.message.set('');
+    this.detailError.set('');
+    await this.load(true);
+  }
+
+  toggleBatch(id: string, checked: boolean): void {
+    this.checkedIds.update((ids) => {
+      const next = new Set(ids);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  toggleAll(checked: boolean): void {
+    this.checkedIds.set(new Set(checked ? this.eligibleBatches().map((batch) => batch.id) : []));
+  }
+
+  async archiveSelection(): Promise<void> {
+    const ids = this.checkedVisibleIds();
+    if (this.busy() || !ids.length) return;
+    const archived = !this.archived();
+    this.working.set(true);
+    this.detailError.set('');
+    this.message.set('');
+    try {
+      const { batchIds } = await firstValueFrom(
+        this.service
+          .setScreenshotBatchesArchived(ids, archived)
+          .pipe(takeUntilDestroyed(this.destroyRef)),
+      );
+      if (this.destroyRef.destroyed) return;
+      const changed = new Set(batchIds);
+      this.batches.update((rows) => rows.filter((batch) => !changed.has(batch.id)));
+      if (changed.has(this.selected()?.id ?? '')) {
+        this.selected.set(null);
+        this.reconciliation.set(null);
+      }
+      this.checkedIds.set(new Set());
+      this.message.set(
+        `${archived ? 'Archived' : 'Restored'} ${changed.size} of ${ids.length} selected batches.`,
+      );
+    } catch (error) {
+      if (!this.destroyRef.destroyed)
+        this.detailError.set(this.errorText(error, 'Unable to update the selected batches.'));
+    } finally {
+      this.working.set(false);
+    }
+    await this.load(false);
   }
 
   async open(id: string): Promise<void> {

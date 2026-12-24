@@ -23,6 +23,11 @@
   padding: 0;
   margin: 1rem 0;
 }
+.screenshot-batch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .batch-choice {
   width: 100%;
   display: flex;

@@ -97,6 +97,7 @@ export interface ScreenshotBatch {
   approvedBy: string | null;
   createdAt: string;
   expiresAt: string;
+  archived?: boolean;
   review: ScreenshotReview[];
   progression: Partial<Record<ScreenshotItemState, number>>;
 }
